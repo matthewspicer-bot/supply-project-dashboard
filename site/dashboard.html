@@ -824,7 +824,9 @@ function unpack(b64){
   let mcp = null, db = null, owner = false;
   window.claude.use('mcp').then(m => { mcp = m || null; btn.hidden = !mcp; }).catch(() => {});
   window.claude.use('db').then(d => { db = d || null; }).catch(() => {});
-  window.claude.use('user').then(u => u && u.isOwner ? u.isOwner() : false).then(o => { owner = !!o; }).catch(() => {});
+  // 12/14 (Matt): a Refresh by anyone who can write the page's shared data updates the page for everyone, not just the owner.
+  // The files come from the build service through SPD_SITE_FILE and passed its checks, so they are the same files the nightly load writes.
+  window.claude.use('user').then(u => u && u.can ? u.can('data.write') : (u && u.isOwner ? u.isOwner() : false)).then(o => { owner = o !== false; }).catch(() => {});
   const say = t => { msg.textContent = t; };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   function sql(q){
@@ -853,14 +855,17 @@ function unpack(b64){
       say('Loading the new data…');
       const cur = await file('db_current.json'), main = await file('db_main.json'), ecs = [];
       for (let i = 0; i < (cur.ecs_parts || 0); i++) ecs.push(await file('db_ecs' + i + '.json'));
+      let shared = false;
       if (owner && db) {
-        for (let i = 0; i < ecs.length; i++) await db.doc('dash/ecs' + i + '_' + cur.run).set(ecs[i]);
-        await db.doc('dash/main_' + cur.run).set(main);
-        await db.doc('dash/current').set(cur);
-      } else {
-        sessionStorage.setItem('spd-fresh', JSON.stringify({ cur: cur, main: main.gz, ecs: ecs.map(e => e.gz) }));
+        try {
+          for (let i = 0; i < ecs.length; i++) await db.doc('dash/ecs' + i + '_' + cur.run).set(ecs[i]);
+          await db.doc('dash/main_' + cur.run).set(main);
+          await db.doc('dash/current').set(cur);
+          shared = true;
+        } catch (e) { shared = false; }   // no write access after all: keep the new run in this tab only
       }
-      say('New data is ready. ');
+      if (!shared) { try { sessionStorage.setItem('spd-fresh', JSON.stringify({ cur: cur, main: main.gz, ecs: ecs.map(e => e.gz) })); } catch (e) {} }
+      say(shared ? 'New data is ready for everyone. ' : 'New data is ready in this tab (you cannot update the page for others). ');
       const a = document.createElement('a'); a.href = ''; a.textContent = 'Show it'; a.style.fontWeight = '600'; msg.appendChild(a);
     } catch (err) {
       say('Could not refresh: ' + ((err && (err.message || err.code)) || 'unknown error') + '. The page still shows the earlier data.');
