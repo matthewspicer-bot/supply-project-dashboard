@@ -9,7 +9,7 @@ Read `AGENTS.md` first if you are an agent about to change anything.
 ## 1. What the page is and who uses it
 
 - **The page:** a private claude.ai page, https://claude.ai/artifact/3uYEUjqT2NRW5fTTyB95gy, title "Supply Project Dashboard 2.0". Nina Anziska calls it "the 2.0 tracker". It replaces the Excel Supply Project Status Tracker (Drive file 1Gxwu3WkZHtEuxKd3RPwNJOriG7KQ7ASa), which Matt plans to retire.
-- **Owner:** Matt Spicer. Only the owner can approve or decline mappings, and only the owner's Refresh writes new data into the shared store (see section 6).
+- **Owner:** Matt Spicer. Only the owner can approve or decline mappings, A Refresh by anyone who can use the page writes the new data into the shared store for everyone (since 12/14, page v51; see section 6).
 - **Readers and editors:** the AIN allocation team. Nina Anziska, Pawan and Erin type notes and next steps on it; Matt and Nina decide which upcoming projects show (through tags on the forecast site, section 7).
 - **What it shows, per project:** active experts and accepted datapoints in the last reporting week (Monday to Sunday, PT) or the trailing 7 days; the ramp plan's need for the same week; a split by domain; pod and AIN owner; a "Samples" marker; a free-text summary and next steps; open supply issues; an allocation funnel and a weekly trend line per project.
 - **Three tabs:** Summary (with "Potential Upcoming Projects" and "Open supply issues"), Project deep-dive (per-expert funnel and weekly chart), and Codename / pipeline mapping approvals.
@@ -105,7 +105,7 @@ Checks in `main.build()` that stop a bad build: fewer than 5 projects; zero acti
 3. `SPD_SYNC_MAPPING_TASK`, `SPD_SYNC_NUMBERS_TASK`, `SPD_SYNC_UNLOAD_TASK` run the same three SQL files as the night.
 4. `_done.csv` wakes the build, which writes `spd/site/*`.
 5. The page polls `call SPD_SITE_FILE('status.json')` every 20 seconds (up to 15 minutes) until the run id changes, then reads `db_current.json`, `db_main.json`, `db_ecs<i>.json` through `SPD_SITE_FILE` (which serves only those names).
-6. If the viewer is the page owner, the page writes them to `dash/ecs<i>_<run>`, `dash/main_<run>`, `dash/current`, so everyone sees the new run. Anyone else keeps the new run in their own browser tab only (session storage) until the 3:15 AM load.
+6. The page writes them to `dash/ecs<i>_<run>`, `dash/main_<run>`, `dash/current`, so everyone sees the new run. Since 12/14 (page v51) the `dash` rule is write `interact`, so any signed-in viewer who can use the page can do this, not only the owner. If the write is refused, the new run stays in that viewer's tab only (session storage) until the 3:15 AM load, and the page says so.
 
 The approvals tab's "Sync now" button uses the same task chain through `SPD_SYNC_REQUEST(decisions, 'sync')`, which also saves the decisions into `SPD_DECISIONS_SAVED`.
 
@@ -208,7 +208,7 @@ Set up first: `export CLOUDSDK_PYTHON=$HOME/.local/share/uv/python/cpython-3.11-
 5. **Names instead of ids** (the standing rule is ids): `SPD_ALLOC_MAP` maps allocation-funnel project names to keys, so any project not in it shows "No allocation record" in the deep-dive; `main.py` checks keys `mosaic` and `blacklodge` by name and has a fixed `ORDER` list; `20_numbers.sql` reads Shasta's datapoints by codename; `SPD_PLAN_ALIAS` and `SPD_FCST_MATCH` match by exact name.
 6. **`SPD_USE_CASE_MAP_COPY` goes stale** until the data team grants `DAAS_STRATEGY_ADMIN` read on `V_PROJECT_USE_CASE_MAP`.
 7. **Tracker retirement:** the plan tables, crosswalk filter and Shasta table come from the Excel tracker's chain. `10_mapping.sql` restates the tracker's count filter (step 04 `MS_XW_F`); if that filter changes, change both.
-8. **Non-owner Refresh** updates only that person's tab until 3:15 AM.
+8. ~~Non-owner Refresh updates only that person's tab~~: fixed 12/14 (page v51, `dash` write `interact`).
 9. **Morning check** cannot tell a failed build from a failed load.
 10. **`tasks/slack_todos_prompt_1204.txt`** may differ from the live task.
 11. **`main.py` Airtable read has no retry** (the tracker's copy has one).
