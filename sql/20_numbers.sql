@@ -86,7 +86,7 @@ insert into SNORKEL_DB.STRATEGY.SPD_FIRST_SEEN select j.pkey, current_timestamp(
 create or replace table SNORKEL_DB.STRATEGY.MS_PD_PIPE_F as
 with j as (select pkey, tracker from SNORKEL_DB.STRATEGY.MS_PD_PROJ), w as (select wk0 from SNORKEL_DB.STRATEGY.SPD_WEEK),
 cnt as (select j.pkey, c.pipeline_id, max(c.src) srcs from SNORKEL_DB.STRATEGY.SPD_COUNTED c join j on j.tracker=c.codename, w
-  where (c.active_to is null or c.active_to >= w.wk0) and (c.active_from is null or c.active_from < dateadd(day, 7, w.wk0)) group by 1,2),
+  where (c.active_to is null or c.active_to > w.wk0) and (c.active_from is null or c.active_from < dateadd(day, 7, w.wk0)) group by 1,2),
 sc as (select project_id pipeline_id, max(in_scope) in_scope, max(exclude_reason) exclude_reason from SNORKEL_DB.STRATEGY.SUPPLY_PROJECT_SCOPE group by 1),
 notc as (select j.pkey, x.project_id pipeline_id, 'crosswalk' srcs, iff(sc.in_scope = false, coalesce(sc.exclude_reason, 'switched off in the supply scope table'), 'test, trial or retired queue by name, or outside its crosswalk dates') why
     from SNORKEL_DB.STRATEGY.MS_PROJ_XWALK x join j on j.tracker=x.codename left join sc on sc.pipeline_id=x.project_id
@@ -180,5 +180,5 @@ select j.pkey, date_trunc('week', convert_timezone('America/Los_Angeles', v.crea
 from SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION_VERSION v join SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION s on s.submission_id=v.submission_id
 join SNORKEL_DB.STRATEGY.SPD_COUNTED c on c.pipeline_id=s.pipeline_id join SNORKEL_DB.STRATEGY.MS_PD_PROJ j on j.tracker=c.codename
 where v.version_source_enum='SUBMISSION' and v.created_at >= '2026-07-06' and not coalesce(v._fivetran_deleted,false) and not coalesce(s._fivetran_deleted,false)
-  and (c.active_from is null or v.created_at >= c.active_from) and (c.active_to is null or v.created_at < dateadd(day, 1, c.active_to)) group by 1,2;
+  and (c.active_from is null or v.created_at >= c.active_from) and (c.active_to is null or v.created_at < c.active_to) group by 1,2;
 insert into SNORKEL_DB.STRATEGY.SPD_RUNLOG select 'numbers', current_timestamp(), (select 'week of '||wk0::string from SNORKEL_DB.STRATEGY.SPD_WEEK)||', '||(select count(distinct user_id) from SNORKEL_DB.STRATEGY.MS_PD_COHORT)||' active experts';

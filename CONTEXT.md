@@ -214,7 +214,7 @@ Set up first: `export CLOUDSDK_PYTHON=$HOME/.local/share/uv/python/cpython-3.11-
 11. **`main.py` Airtable read has no retry** (the tracker's copy has one).
 12. Old Forecast 2.0 tables (`F2_RADAR`, `F2_PAGE_STATUS_LIST`) are unread; dropping them needs Matt's yes.
 13. Known data oddities (12/1, may have changed): Terminal Engineering (Google)'s plan was broken; Mojave had a plan with no weekly rows; some new projects have no plan rows.
-14. **Crosswalk end dates are off by one on the dashboard.** `MS_XWALK_CUTOFF.ACTIVE_TO` is exclusive, but `MS_PD_PIPE_F` in `sql/20_numbers.sql` keeps a pipeline while `active_to >= wk0`, so a pipeline closed on the week start still counts that week. Should be `active_to > wk0`. Worked around 12/14 for Copperhead (22 pipelines closed 12/6, not 12/7; only 076c70d4, 5f88784c, 9ff1d766 count).
+14. ~~Crosswalk end dates off by one~~: fixed 12/14. `MS_XWALK_CUTOFF.ACTIVE_TO` is exclusive; `20_numbers.sql` now keeps a pipeline in the week while `active_to > wk0` (was `>=`) and counts weekly work while `created_at < active_to` (was `< active_to + 1 day`), the same rule as the tracker's 04 and 05. Copperhead's 22 closed pipelines keep their 12/6 end date (no work after 12/5); only 076c70d4, 5f88784c, 9ff1d766 count.
 
 ## 12. Change log (reconstructed)
 
