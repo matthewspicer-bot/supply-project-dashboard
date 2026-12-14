@@ -9,7 +9,8 @@ Read `CONTEXT.md` before you change anything. These rules come from Matt Spicer,
 - Never change a project's key: keys are the ids of its notes.
 - Never set the forecast tags that choose upcoming projects. People set them on the AIN Forecast v3 site.
 - Never publish `job/page.src.html` itself: it holds placeholders. Publish the built page.
-- Never run `deploy.sh` as it stands: it copies older files over `job/` (see `CONTEXT.md`, section 8).
+- Never deploy from anywhere but this repository's committed files. `./deploy.sh` (and `./deploy.sh gate`) does this with the live settings; if you change a Cloud Run setting, change it in `deploy.sh` in the same commit.
+- Never install a Snowflake object from a scratch file. Its definition lives in `sql/` (nightly steps and views) or `sql/live_ddl/` (everything else); edit that file, run it, commit.
 - Never weaken a build check to make a run pass.
 
 ## Always
