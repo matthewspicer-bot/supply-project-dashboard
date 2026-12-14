@@ -1,0 +1,871 @@
+<title>Supply Project Dashboard 2.0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: header with small team mark, three tabs, each a full-width working surface. Tables first, charts second. */
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --fg:#16202a; --muted:#5d6a77; --line:#dce1e7; --head:#edf0f4;
+  --accent:#0b6e75; --accent-soft:#e2f0f1;
+  --good:#1a7f4b; --good-bg:#dff3e7; --warn:#8a5a00; --warn-bg:#fdeec4; --bad:#b3261e; --bad-bg:#fbdedb; --grey:#66727f; --grey-bg:#e8ebef;
+  --s1:#0b6e75; --s2:#7a5cc4; --s3:#c2571a; --logo-bg:#f5f3ef;
+  --display:"Space Grotesk","Inter",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#11161b; --card:#19212a; --fg:#e7ecf1; --muted:#9aa7b4; --line:#2b3540; --head:#202a34;
+  --accent:#5cc3c9; --accent-soft:#16343a;
+  --good:#7fd6a4; --good-bg:#163a27; --warn:#ffd77a; --warn-bg:#46370c; --bad:#ffaaa3; --bad-bg:#4a1d1a; --grey:#a3afbb; --grey-bg:#2a333d;
+  --s1:#5cc3c9; --s2:#b3a0ee; --s3:#f0a06a; --logo-bg:#111c2d; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#11161b; --card:#19212a; --fg:#e7ecf1; --muted:#9aa7b4; --line:#2b3540; --head:#202a34;
+  --accent:#5cc3c9; --accent-soft:#16343a;
+  --good:#7fd6a4; --good-bg:#163a27; --warn:#ffd77a; --warn-bg:#46370c; --bad:#ffaaa3; --bad-bg:#4a1d1a; --grey:#a3afbb; --grey-bg:#2a333d;
+  --s1:#5cc3c9; --s2:#b3a0ee; --s3:#f0a06a; --logo-bg:#111c2d; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14.5px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:22px 56px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:600;font-size:26px;line-height:1.15;margin:0}
+h2{font-family:var(--display);font-weight:600;font-size:17px;margin:0}
+.sub{color:var(--muted);margin:4px 0 0}
+/* refresh stamp, same look as the Recruiter Offers page */
+header .intro{flex:1 1 380px;min-width:0}
+header .right{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.stamp{flex:0 1 320px;min-width:240px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:6px;padding:12px 16px;display:grid;gap:4px}
+.stamp.stale{border-left-color:var(--warn);background:var(--warn-bg)}
+.stamp small{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stamp b{font-family:var(--display);font-size:22px;line-height:1.2}
+.stamp .st{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--muted)}
+.stamp .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--grey);transform:translateY(-1px)}
+.stamp .dot.ok{background:var(--good)} .stamp .dot.warn{background:var(--warn)}
+.logo{height:30px;border-radius:5px;background:var(--logo-bg);padding:3px 8px;display:block}
+.logo.dk{display:none}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .logo.lt{display:none} :root:not([data-theme="light"]) .logo.dk{display:block} }
+:root[data-theme="dark"] .logo.lt{display:none} :root[data-theme="dark"] .logo.dk{display:block}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;font-weight:600;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs button:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, tr.prow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px}
+tr.grp td{background:var(--head);padding-top:10px;padding-bottom:6px}
+.card.pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.combo{position:relative;display:flex;flex-direction:column;gap:3px;min-width:0}
+.combo-lab{font-size:12.5px;font-weight:600;color:var(--muted)}
+.combo-btn{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:6px 26px 6px 8px;text-align:left;cursor:pointer;max-width:min(420px,80vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.combo-btn::after{content:"▾";position:absolute;right:8px;color:var(--muted)}
+.combo-pop{position:absolute;top:calc(100% + 4px);left:0;z-index:30;width:min(460px,86vw);background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:6px}
+.combo-pop[hidden]{display:none}
+.combo-list{max-height:300px;overflow-y:auto;display:flex;flex-direction:column}
+.combo-list button{font:inherit;text-align:left;border:0;background:none;color:var(--fg);padding:6px 8px;border-radius:4px;cursor:pointer}
+.combo-list button:hover,.combo-list button:focus-visible{background:var(--accent-soft)}
+.combo-list button[aria-selected="true"]{font-weight:600;color:var(--accent)}
+.stick{position:sticky;top:env(safe-area-inset-top, 0px);z-index:15;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.scroll{overflow-x:auto}
+.sumwrap{overflow:visible}
+@media (max-width:900px){.sumwrap{overflow-x:auto}}
+#sumtable thead th{position:sticky;top:0;z-index:5;box-shadow:0 1px 0 var(--line)}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{background:var(--head);font-size:12.5px;font-weight:600;white-space:nowrap}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.prow{cursor:pointer}
+tr.prow:hover td{background:var(--accent-soft)}
+.caret{display:inline-block;width:14px;color:var(--muted)}
+.uc{font-weight:600}
+.code{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:3px;padding:0 6px;margin-left:6px;cursor:help;white-space:nowrap}
+.more{font-size:12px;color:var(--muted);margin-left:4px;cursor:help}
+.status{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.pill{display:inline-block;min-width:54px;text-align:center;font-weight:600;font-size:12.5px;border-radius:10px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.pill.g{background:var(--good-bg);color:var(--good)} .pill.y{background:var(--warn-bg);color:var(--warn)} .pill.r{background:var(--bad-bg);color:var(--bad)} .pill.n{background:var(--grey-bg);color:var(--grey);font-weight:500}
+tr.drow td{background:var(--bg);font-size:13.5px}
+tr.drow.off td{color:var(--muted)}
+tr.dnote td{background:var(--bg);font-size:13px;color:var(--muted)}
+details summary{cursor:pointer;color:var(--accent);font-weight:500}
+.qlist{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:2px}
+.tip{position:relative;cursor:help;text-decoration:underline dotted var(--muted);text-underline-offset:3px}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 4px);z-index:20;width:max-content;max-width:min(340px,70vw);white-space:normal;text-align:left;
+  background:var(--fg);color:var(--bg);font-size:12.5px;font-weight:400;line-height:1.4;padding:6px 9px;border-radius:5px;text-decoration:none}
+tr.sect th{background:var(--accent-soft);color:var(--accent);font-family:var(--display);font-size:15px;letter-spacing:.01em;padding:10px 10px 9px;border-top:2px solid var(--accent);border-bottom:1px solid var(--line)}
+.cn{font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-weight:600;font-size:13px;border:0;background:var(--card);color:var(--muted);padding:6px 12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--card)}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.muted{color:var(--muted)} .small{font-size:13px}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.filters label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}
+select, textarea, input[type=text]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:6px 8px;max-width:100%}
+.funnel{display:flex;flex-direction:column;gap:10px}
+.frow{display:grid;grid-template-columns:210px minmax(0,1fr) 150px;gap:10px;align-items:center}
+.fbar{height:26px;background:var(--grey-bg);border-radius:4px;overflow:hidden}
+.fbar i{display:block;height:100%;background:var(--s1);border-radius:4px}
+.fval{font-variant-numeric:tabular-nums;font-weight:600}
+.fval span{font-weight:400;color:var(--muted);margin-left:6px}
+.flab{font-weight:600;cursor:default}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+svg text{font-family:var(--body);fill:var(--muted);font-size:11px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:5px;padding:6px 12px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+.btn.small{padding:2px 9px;font-size:12.5px}
+.btn[disabled]{opacity:.5;cursor:default}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.src{font-size:12.5px;color:var(--muted)} .src a{color:var(--accent)}
+.notecell{min-width:220px;width:30%}
+.note{width:100%;box-sizing:border-box;resize:vertical;font-size:13.5px}
+.resolved td{color:var(--muted);text-decoration:line-through}
+.resolved td.notecell{text-decoration:none}
+.resolved td:last-child{text-decoration:none}
+.msg{font-size:13px;color:var(--muted)}
+.maprow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.maptbl td{font-size:13.5px} .maptbl td.why{min-width:150px;color:var(--muted)} .maptbl td.rat{min-width:230px} .maptbl input{width:16px;height:16px}
+#map-badge{margin-left:6px;font-weight:600}
+.maptbl tr.d-approve td{background:var(--good-bg)} .maptbl tr.d-decline td{background:var(--grey-bg)}
+.maptbl .dpill{display:inline-block;font-weight:700;border-radius:4px;padding:1px 8px} .maptbl .dpill.approve{color:var(--good);border:1px solid var(--good)} .maptbl .dpill.decline{color:var(--grey);border:1px solid var(--grey)}
+.newtag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--card);background:var(--accent);border-radius:3px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.aka{font-weight:400;font-size:12.5px;color:var(--muted);margin-left:16px}
+.tag.samp{color:var(--accent);background:transparent;border:1px solid var(--accent)}
+.fcflag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--warn);background:var(--warn-bg);border-radius:3px;padding:0 6px;margin:3px 0 0;white-space:nowrap;text-decoration:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px}
+.tag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--grey-bg);border-radius:3px;padding:0 6px;margin-left:8px;white-space:nowrap}
+.tlgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;max-width:1000px}
+.tlgrid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.tlgrid textarea{width:100%;box-sizing:border-box;resize:vertical;font-size:13.5px;font-weight:400}
+.tled{font-size:12px;color:var(--warn);font-weight:600}
+.tlconf{display:grid;gap:6px;margin-top:6px;max-width:1000px;padding:8px 10px;border:1px solid var(--warn);border-left-width:4px;border-radius:6px;background:var(--warn-bg);font-size:12.5px}
+.tlconf .theirs{white-space:pre-wrap;max-height:160px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:5px 7px}
+.tlconf .row{display:flex;gap:6px;flex-wrap:wrap}
+tr.dnote.tl td{color:var(--fg)}
+@media (max-width:700px){ h1{font-size:21px} .frow{grid-template-columns:1fr} .addrow{grid-template-columns:1fr} .tlgrid{grid-template-columns:1fr} }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="intro">
+      <h1>Supply Project Dashboard 2.0</h1>
+      <p class="sub" id="subline"></p>
+    </div>
+    <div class="right">
+      <div class="stamp" id="stamp" aria-live="polite">
+        <small>Data refreshed</small>
+        <b id="stamp-t">–</b>
+        <div class="st"><span class="dot" id="stamp-dot"></span><span id="stamp-m">Loading…</span></div>
+        <div class="st" id="stamp-f" hidden></div>
+        <div class="st"><button class="btn small" id="refresh-btn" type="button" hidden>Refresh all data</button><span id="refresh-m" aria-live="polite"></span></div>
+      </div>
+      <div>__LOGOS__</div>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-summary" aria-selected="true" data-tab="summary">Summary</button>
+    <button role="tab" id="tab-deep" aria-selected="false" data-tab="deep">Project deep-dive</button>
+    <button role="tab" id="tab-map" aria-selected="false" data-tab="map">Codename / pipeline mapping approvals<span id="map-badge"></span></button>
+  </div>
+
+  <section class="panel" id="p-summary">
+    <div class="filters"><div class="seg" id="basis" role="group" aria-label="Time window"><button data-b="wk" aria-pressed="true">Last reporting week</button><button data-b="t7" aria-pressed="false">Trailing 7 days</button></div><div class="seg" id="groupby" role="group" aria-label="Group projects by"><button data-g="type" aria-pressed="true">Group by project type</button><button data-g="pod" aria-pressed="false">Group by pod</button></div><div class="seg" id="sampf" role="group" aria-label="Samples projects"><button data-s="all" aria-pressed="true">All projects</button><button data-s="only" aria-pressed="false">Samples only</button><button data-s="hide" aria-pressed="false">Hide samples</button></div></div>
+    <p class="small muted">Projects marked Actively Allocating, Steady State or Early Onboarding in Airtable, largest plan first. Click a row for the TLDR, next steps and progress by domain. Index to plan: <span class="pill g">90%+</span> <span class="pill y">70 to 89%</span> <span class="pill r">under 70%</span> <span class="pill n">no plan</span></p>
+    <p class="small muted" id="fckey" hidden><span class="fcflag">Clarification needed</span> The 12-week forecast treats this project differently from this page. Hover over the tag for the note, or open the row to read it in the TLDR.</p>
+    <div class="card scroll sumwrap">
+      <table id="sumtable">
+        <thead><tr><th>Code name</th><th>Use case (Airtable)</th><th>Pod</th><th>AIN owner</th><th>Samples</th><th class="num">Active experts</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Accepted datapoints</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Forecast</th></tr></thead>
+        <tbody id="sumbody"></tbody>
+      </table>
+    </div>
+    <p class="small muted"><strong>Active experts</strong>: people who submitted their own work in the week. <strong>Accepted datapoints</strong>: submissions a reviewer accepted in the week and did not later send back. <strong>Plan</strong>: the ramp plan's expert headcount and datapoints for the same week. Assessment, quiz and test pipelines are left out. <strong>Forecast</strong>: placeholder; figures to come. <strong>Samples</strong>: projects whose ramp plan intake form in Airtable gives the enquiry purpose as "Samples: Request supply". <strong>AIN owner</strong>: from Airtable, read <span id="owner-pulled"></span>. <strong>Pod</strong>: the pod the 12-week forecast files the project under; Airtable has no pod field yet.</p>
+    <div class="card pad">
+      <h2>Potential Upcoming Projects</h2>
+      <p class="small muted">Projects worth discussing now, picked with Nina on 12/3, in two groups: work waiting only on a contract signature, and work still being scoped with the pods. Other work and deals stay in the 12-week forecast (<span id="up-range"></span>) but are not listed here. Sales deals show their size if signed. Click a row for the TLDR and next steps.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Project</th><th>Pod</th><th>Expected start (week of)</th><th class="num">Experts at peak</th><th class="num">Hours in the 12 weeks</th></tr></thead>
+          <tbody id="upbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-deep" hidden>
+    <div class="card pad stick">
+      <div class="filters">
+        <div class="combo"><span class="combo-lab">Project</span><button type="button" class="combo-btn" id="pc-btn" aria-haspopup="listbox" aria-expanded="false"></button><div class="combo-pop" id="pc-pop" hidden><input type="text" id="f-search" placeholder="Type to search" autocomplete="off" aria-label="Search projects"><div class="combo-list" id="pc-list" role="listbox"></div></div><select id="f-proj" hidden aria-hidden="true" tabindex="-1"></select></div>
+        <label>Week allocated <select id="f-week"></select></label>
+        <label>Domain <select id="f-dom"></select></label>
+        <label>EC Source <select id="f-src"></select></label>
+      </div>
+      <p class="msg" id="deepmsg">Loading expert records…</p>
+    </div>
+    <div class="card pad">
+      <h2>Open supply issues</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Open question or issue</th><th>Notes</th><th>Source</th><th></th></tr></thead>
+          <tbody id="issbody"></tbody>
+        </table>
+      </div>
+      <p class="msg" id="iss-empty"></p>
+      <div class="addrow">
+        <textarea id="i-text" rows="2" placeholder="Add an issue for this project: what is open, and who needs to do what?" aria-label="New issue"></textarea>
+        <button class="btn primary" id="i-add">Add</button>
+      </div>
+      <div class="filters"><label class="chk"><input type="checkbox" id="i-showres"> Show resolved</label><span class="msg" id="i-msg"></span></div>
+    </div>
+    <div class="card pad">
+      <h2>Allocation funnel</h2>
+      <div class="funnel" id="funnel"></div>
+      <p class="small muted">The domain filter keeps an expert if they were allocated for that domain or submitted work in it. Submitted domains cover the reporting week only; earlier work has not been classified yet.</p>
+    </div>
+    <div class="card pad">
+      <h2>By week</h2>
+      <div class="filters">
+        <div class="seg" id="metric" role="group" aria-label="Measure">
+          <button data-m="alloc" aria-pressed="false">Allocated</button>
+          <button data-m="role" aria-pressed="false">Assigned a Platform role</button>
+          <button data-m="active" aria-pressed="true">Active experts</button>
+        </div>
+        <div class="seg"><button id="showplan" aria-pressed="true">Experts requested in the plan</button></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--s1)"></i><span id="leg-m">Active experts</span></span><span id="leg-p"><i style="background:var(--s3)"></i>Requested in the plan</span></div>
+      <div class="scroll"><svg id="trend" viewBox="0 0 900 260" width="100%" style="min-width:560px" role="img" aria-label="Experts by week"></svg></div>
+      <p class="small muted" id="trendnote"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="p-map" hidden>
+    <div class="card pad">
+      <h2>Codename / pipeline mapping approvals</h2>
+      <p class="small">Your decisions are written to the crosswalk and the supply scope table, which this dashboard, the Excel tracker and the forecast all read. They take effect at the next nightly refresh, or sooner if you press Sync now. <span id="map-run" class="muted"></span></p>
+      <p class="small muted">Each night the job maps every published work queue (pipeline) under each project's platform project. Queues with assess, quiz, trial, test, proposal or deprecated in the name are mapped but not counted. Three things wait here for you: a suggested codename, a pipeline the AI matched through the customer's name, and a mapped pipeline that may be a test. Only the page owner can decide.</p>
+      <div class="maprow">
+        <label class="small">Show <select id="map-show"><option value="mine">Waiting, plus decisions not yet synced</option><option value="done">Decided and applied</option><option value="auto">Done automatically</option><option value="all">Everything</option></select></label>
+        <button class="btn small" id="map-all" type="button">Select all shown</button>
+        <button class="btn small" id="map-none" type="button">Clear selection</button>
+        <span class="small muted" id="map-count"></span>
+      </div>
+      <div class="scroll"><table class="maptbl">
+        <thead><tr><th></th><th>Project</th><th>Type</th><th>What is proposed</th><th>Experts, last 14 days</th><th>Why the mapping makes sense</th><th>Why it needs a look</th><th>Decision</th></tr></thead>
+        <tbody id="mapbody"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+      </table></div>
+      <div class="maprow">
+        <button class="btn primary" id="map-approve" type="button" disabled>Approve selected</button>
+        <button class="btn" id="map-decline" type="button" disabled>Decline selected</button>
+        <button class="btn" id="map-reset" type="button" disabled>Undo decision (back to waiting)</button>
+        <button class="btn primary" id="map-sync" type="button" hidden>Sync now</button>
+        <span class="small muted" id="map-msg"></span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script id="data" type="application/json">__SUMMARY__</script>
+<script>
+function start(D, DB){
+  const PROJ = D.projects, BYKEY = Object.fromEntries(PROJ.map(p => [p.key, p]));
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = n => n == null ? '–' : Math.round(n).toLocaleString('en-US');
+  const wkLabel = w => { const [y,m,d] = w.split('-'); return (+m) + '/' + (+d); };
+  const name = p => p.codes[0] || p.use[0].replace(/^\[[^\]]*\]\s*/, '');
+  const wkEnd = new Date(D.week + 'T00:00:00'); wkEnd.setDate(wkEnd.getDate() + 6);
+  // 12/2 (Matt): toggle between the last reporting week and the trailing 7 days. Both come from the same nightly run.
+  let BASIS = 'wk'; try { if (localStorage.getItem('spd-basis') === 't7' && D.t7) BASIS = 't7'; } catch(e){}
+  const dayName = w => ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(w + 'T00:00:00').getDay()];
+  function setSub(){
+    $('subline').textContent = BASIS === 't7' && D.t7
+      ? 'Trailing 7 days: ' + dayName(D.t7.start) + ' ' + wkLabel(D.t7.start) + ' to ' + dayName(D.t7.end) + ' ' + wkLabel(D.t7.end) + ' (Pacific). Plan figures are for the current week, the week of ' + wkLabel(D.t7.plan_wk) + '.'
+      : 'Reporting week: Monday ' + wkLabel(D.week) + ' to Sunday ' + (wkEnd.getMonth()+1) + '/' + wkEnd.getDate() + ' (Pacific).';
+  }
+  setSub();
+  const V = p => BASIS === 't7' && p.t7 ? Object.assign({}, p, p.t7) : p;
+  (function(){
+    const fm = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(D.fcst_run || '');   // 12/1: the forecast is run by hand, so say when it last ran
+    if (fm) { const [fy, fmo, fd, fh, fmi] = fm.slice(1).map(Number), fw = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(fy, fmo - 1, fd).getDay()];
+      $('stamp-f').textContent = 'Forecast released: ' + fw + ' ' + fmo + '/' + fd + ', ' + ((fh % 12) || 12) + ':' + String(fmi).padStart(2, '0') + ' ' + (fh < 12 ? 'AM' : 'PM') + ' PT. Forecast: AIN Forecast v3, which publishes a new run every hour on weekdays.'; $('stamp-f').hidden = false; }
+    const raw = D.pulled_at || (DB.mapq && DB.mapq.run) || '';
+    const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(raw);
+    const st = $('stamp'), dot = $('stamp-dot'), msg = $('stamp-m');
+    if (!m) { $('stamp-t').textContent = D.pulled || 'Unknown'; msg.textContent = 'Refresh time not recorded.'; return; }
+    const [y, mo, d, h, mi] = m.slice(1).map(Number);
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const wd = days[new Date(y, mo - 1, d).getDay()];
+    $('stamp-t').textContent = wd + ' ' + mo + '/' + d + ', ' + ((h % 12) || 12) + ':' + String(mi).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM') + ' PT';
+    const nowPT = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    const hrs = (nowPT - new Date(y, mo - 1, d, h, mi)) / 36e5;
+    const fallback = !DB.run;
+    if (hrs > 30 || fallback) {
+      st.classList.add('stale'); dot.className = 'dot warn';
+      msg.textContent = fallback ? 'Showing the copy saved in the page; the latest data did not load.' : 'Older than a day: the nightly refresh may have failed.';
+    } else { dot.className = 'dot ok'; msg.textContent = 'Refreshes every night, and when someone presses Refresh all data.'; }
+  })();
+
+  /* ---------- tabs ---------- */
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+    ['summary','deep','map'].forEach(t => $('p-' + t).hidden = t !== b.dataset.tab);
+    try { localStorage.setItem('spd-tab', b.dataset.tab); } catch(e){}
+    if (b.dataset.tab === 'deep') loadEcs();
+  }));
+
+  /* ---------- mapping approvals ---------- */
+  var MQ = [], MD = {}, MDOC = {}, mdb = null, mOwner = false, mSel = new Set(), mMcp = null, mDirty = false, MRUN = '';
+  const M_LABEL = { pending: 'Waiting for you', auto: 'Automatic', approve: 'Approved', decline: 'Declined' };
+  const M_KIND = { aipipe: 'Pipeline (AI match)', codename: 'Codename', count: 'Count as active?', pipeline: 'Pipeline' };
+  function mState(r){ const d = MD[r.id]; return d && d.decision ? d.decision : (r.needs ? 'pending' : 'auto'); }
+  function mApplied(r){ const d = MD[r.id]; return !!(d && d.decision && MRUN && d.decided_at && d.decided_at < MRUN); }
+  function mShown(){ const f = $('map-show').value; return MQ.filter(r => { const st = mState(r); if (f === 'all') return true; if (f === 'done') return st !== 'auto' && mApplied(r); if (f === 'mine') return st !== 'auto' && !mApplied(r); return st === f; }); }
+  function mSend(note){
+    // hands the saved decisions to Snowflake through the viewer's own Snowflake connector; note 'sync' also starts the chain
+    if (!mMcp) return Promise.resolve(false);
+    const js = JSON.stringify(MD).replace(/\\/g, '\\\\').replace(/'/g, "''");
+    return mMcp.callTool('Snowflake', 'sql_exec', { sql: "call SNORKEL_DB.STRATEGY.SPD_SYNC_REQUEST('" + js + "', '" + note + "')" }).then(() => true);
+  }
+  function mSyncBtn(){ $('map-sync').hidden = !(mdb && mOwner && mMcp && mDirty); }
+  function mButtons(){
+    const n = mSel.size, ok = mdb && mOwner && n > 0;
+    ['map-approve','map-decline','map-reset'].forEach(id => { $(id).disabled = !ok; });
+    $('map-count').textContent = n ? n + ' selected' : ''; mSyncBtn();
+  }
+  function renderMap(){
+    const pend = MQ.filter(r => mState(r) === 'pending').length;   /* badge counts rows still waiting */
+    $('map-badge').textContent = pend ? ' (' + pend + ')' : '';
+    const ord = { pending: 0, approve: 1, decline: 2, auto: 3 };
+    const rows = mShown().slice().sort((a, b) => ord[mState(a)] - ord[mState(b)] || (a.project || '').localeCompare(b.project || '') || (b.ecs_14d || 0) - (a.ecs_14d || 0));
+    const live = new Set(rows.map(r => r.id)); Array.from(mSel).forEach(id => { if (!live.has(id)) mSel.delete(id); });
+    $('mapbody').innerHTML = rows.length ? rows.map(r => {
+      const st = mState(r), item = r.item || '';
+      const sub = r.sub || '';
+      return '<tr class="d-' + st + '"><td><input type="checkbox" aria-label="Select" data-id="' + esc(r.id) + '"' + (mSel.has(r.id) ? ' checked' : '') + (mdb && mOwner ? '' : ' disabled') + '></td><td>' + esc(r.project) + '</td><td>' + (M_KIND[r.kind] || 'Pipeline') + '</td><td>' + esc(item) + '<br><span class="small muted">' + esc(sub) + '</span></td><td>' + (r.ecs_14d == null ? '–' : fmt(r.ecs_14d)) + '</td><td class="rat">' + esc(r.rationale || '') + '</td><td class="why">' + esc(r.why || '') + '</td><td>' + (st === 'auto' && r.action ? esc(r.action) : (st === 'approve' || st === 'decline') ? '<span class="dpill ' + st + '">' + M_LABEL[st] + '</span>' : M_LABEL[st]) + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="muted">' + (MQ.length ? 'Nothing in this view.' : 'Nothing is waiting.') + '</td></tr>';
+    mButtons();
+  }
+  function mDecide(decision){
+    if (!mdb || !mOwner || !mSel.size) return;
+    const ids = Array.from(mSel), now = new Date().toISOString();
+    $('map-msg').textContent = 'Saving…'; ['map-approve','map-decline','map-reset'].forEach(id => { $(id).disabled = true; });
+    const next = Object.assign({}, MD); ids.forEach(id => { if (decision) next[id] = { decision: decision, decided_at: now }; else delete next[id]; });
+    mdb.doc('mapdec/all').set({ d: next, saved_at: now, synced_at: MDOC.synced_at || null })
+      .then(() => { MD = next; MDOC = { d: next, saved_at: now, synced_at: MDOC.synced_at || null }; mDirty = true; mSel.clear(); $('map-msg').textContent = 'Saved ' + ids.length + (decision ? '' : ' undone') + '. Applies at the next nightly refresh, or press Sync now.'; return mSend('save').catch(() => false); })
+      .catch(err => { $('map-msg').textContent = 'Could not save: ' + (err && err.message || 'no write access') + '.'; })
+      .then(renderMap);
+  }
+  $('mapbody').addEventListener('change', e => { const id = e.target && e.target.dataset && e.target.dataset.id; if (!id) return; if (e.target.checked) mSel.add(id); else mSel.delete(id); mButtons(); });
+  $('map-show').addEventListener('change', () => { mSel.clear(); renderMap(); });
+  $('map-all').addEventListener('click', () => { if (!(mdb && mOwner)) return; mShown().forEach(r => mSel.add(r.id)); renderMap(); });
+  $('map-none').addEventListener('click', () => { mSel.clear(); renderMap(); });
+  $('map-approve').addEventListener('click', () => mDecide('approve'));
+  $('map-decline').addEventListener('click', () => mDecide('decline'));
+  $('map-reset').addEventListener('click', () => mDecide(null));
+  $('map-sync').addEventListener('click', () => {
+    const b = $('map-sync'); b.disabled = true; $('map-msg').textContent = 'Starting the sync…';
+    const now = new Date().toISOString();
+    mSend('sync').then(ok => { if (!ok) throw { message: 'the Snowflake connection is not available in this view' };
+        return mdb.doc('mapdec/all').set({ d: MD, saved_at: MDOC.saved_at || now, synced_at: now }); })
+      .then(() => { MDOC.synced_at = now; mDirty = false; $('map-msg').textContent = 'Sync started. Snowflake and the page build take about 5 minutes. The dashboard changes when the rebuilt page is published.'; })
+      .catch(err => { $('map-msg').textContent = 'Could not start the sync: ' + (err && (err.message || err.code) || 'unknown error') + '. Your decisions are saved and will apply at the next nightly refresh.'; })
+      .then(() => { b.disabled = false; mSyncBtn(); });
+  });
+  function initMap(d){
+    mdb = d;
+    const t = setTimeout(() => { if (!MQ.length) $('mapbody').innerHTML = '<tr><td colspan="8" class="muted">Could not load the list in this view.</td></tr>'; }, 10000);
+    const useList = x => { clearTimeout(t); MQ = x && Array.isArray(x.rows) ? x.rows.slice() : []; MRUN = x && x.run_utc ? x.run_utc : ''; $('map-run').textContent = x && x.run ? 'List last rebuilt ' + x.run + ' Pacific.' : ''; renderMap(); };
+    if (DB && DB.mapq) useList(DB.mapq);
+    else d.doc('mapq/all').onSnapshot(snap => useList(snap.exists ? snap.data() : null), () => { clearTimeout(t); $('mapbody').innerHTML = '<tr><td colspan="8" class="muted">Could not load the list.</td></tr>'; });
+    d.doc('mapdec/all').onSnapshot(snap => { const x = snap.exists ? snap.data() : null; MD = x && x.d ? Object.assign({}, x.d) : {}; MDOC = x ? { saved_at: x.saved_at, synced_at: x.synced_at } : {}; renderMap(); }, () => {});
+    window.claude.use('mcp').then(m => { mMcp = m || null; mSyncBtn(); }).catch(() => {});
+    window.claude.use('user').then(u => u && u.isOwner ? u.isOwner() : false).then(o => { mOwner = !!o; if (!mOwner) $('map-msg').textContent = 'Only the page owner can approve or decline.'; renderMap(); }).catch(() => {});
+  }
+
+  /* ---------- summary ---------- */
+  function pill(actual, plan, hasPlan){
+    if (!hasPlan) return '<span class="pill n">no plan</span>';
+    if (!plan) return '<span class="pill n">plan is 0</span>';
+    const r = actual / plan, c = r >= .9 ? 'g' : r >= .7 ? 'y' : 'r';
+    return '<span class="pill ' + c + '">' + Math.round(r * 100) + '%</span>';
+  }
+  const open = new Set();
+  const UP = D.upcoming || []; if ($('up-range')) $('up-range').textContent = D.up_range || 'forecast'; if ($('owner-pulled')) $('owner-pulled').textContent = D.pulled || 'earlier';
+  let GROUP = 'type', TL = {}, FC = {}, tdb = null, tCanWrite = true, sumPending = false; const tlTimers = {};
+  // 12/4: a redraw between mouse-down and mouse-up removes the button being pressed and the click is lost (found in a browser test: "Combine both" did nothing).
+  // So no table redraws while a button is held; the waiting redraw runs just after the click.
+  let PRESS = false;
+  document.addEventListener('pointerdown', e => { if (e.target && e.target.closest && e.target.closest('button')) PRESS = true; }, true);
+  const pressEnd = () => setTimeout(() => { if (!PRESS) return; PRESS = false; if (sumPending) renderSummary(); if (issPending) renderIssues(); }, 80);
+  document.addEventListener('pointerup', pressEnd, true); document.addEventListener('pointercancel', pressEnd, true);
+  try { const g = localStorage.getItem('spd-group'); if (g === 'pod' || g === 'type') GROUP = g; } catch(e){}
+  const TYPES = ['Actively Allocating', 'Steady State', 'Early Onboarding'];   // one section per Airtable status. 11/30: samples are a tag + filter, not a section (Nina). 12/1: Early Onboarding added (Nina)
+  let SAMP = 'all'; try { const s = localStorage.getItem('spd-samp'); if (s === 'only' || s === 'hide') SAMP = s; } catch(e){}
+  const isSamp = p => p.samples === true || p.type === 'Samples';
+  const sampOk = p => SAMP === 'all' || (SAMP === 'only') === isSamp(p);
+  // 12/3 (Matt): notes work like the Supply WBR page's commentary. Each save stores the writer's account id ("by");
+  // names are looked up when the page draws (never stored). While someone types, others see "Name is editing".
+  // Before saving: take a 5-second lock, re-read the note; if someone else saved since this viewer started typing,
+  // nothing is written and the viewer picks Combine both / Keep mine / Keep theirs. Every save is logged to tldr_hist.
+  // Unsaved text is kept in DRAFT so a redraw never wipes it.
+  const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const NAMES = {}, BASE = {}, DRAFT = {}, CONFLICT = {}, EDITORS = {}, SAVING = {}, TSHOWN = {};
+  let usr = null, room = null, myId = null, MY_EDIT = null;
+  const tlKey = t => JSON.stringify([((t && t.tldr) || '').trim(), (t && t.next) || []]);
+  const nm = id => (id && NAMES[id]) || 'Someone';
+  async function namesFor(ids){
+    ids = [...new Set(ids.filter(x => x && !(x in NAMES)))]; if (!ids.length || !usr || !usr.profiles) return;
+    try { const ps = await usr.profiles(ids.slice(0, 32)); ids.forEach(i => { NAMES[i] = (ps && ps[i] && ps[i].name) || ''; }); } catch(e) {}
+  }
+  function tlStamp(t){
+    if (t.seeded_from) return 'Copied from the ' + t.seeded_from.replace(', copied', ' on');
+    // 12/4 (Matt): when a project moves rows (upcoming to active, or a new Airtable record), the nightly job copies its note to the new row; the old one stays stored
+    if (t.carried_from && !t.by) return 'Carried over' + (t.carried_at ? ' on ' + new Date(t.carried_at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', timeZone: 'America/Los_Angeles' }) : '') + ' from this project\'s earlier row' + (t.carried_name ? ' (' + t.carried_name + ')' : '');
+    if (!t.updatedAt) return '';
+    const d = 'Last edited ' + new Date(t.updatedAt).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+    return t.by ? d + ' by ' + nm(t.by) : d;
+  }
+  function edText(k){ const e = [...new Set((EDITORS[k] || []).map(nm))]; return e.length ? '✎ ' + e.join(', ') + (e.length > 1 ? ' are' : ' is') + ' editing' : ''; }
+  function cfHtml(k){
+    const c = CONFLICT[k]; if (!c) return '';
+    const theirs = (c.tldr || '') + ((c.next || []).length ? '\n\nNext steps:\n' + c.next.join('\n') : '');
+    return '<div class="tlconf"><div><b>' + esc(nm(c.by)) + '</b> saved a different version at ' + esc(new Date(c.updatedAt || Date.now()).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' })) + ' PT while you were typing. Yours is not saved yet.</div>'
+      + '<div class="theirs">' + esc(theirs || '(empty)') + '</div>'
+      + '<div class="row"><button type="button" class="btn small" data-tlact="combine" data-k="' + k + '">Combine both</button><button type="button" class="btn small" data-tlact="mine" data-k="' + k + '">Keep mine</button><button type="button" class="btn small" data-tlact="theirs" data-k="' + k + '">Keep theirs</button></div></div>';
+  }
+  function tldrRow(k, span){
+    const t = TL[k] || {}, d = DRAFT[k], dis = tdb && tCanWrite ? '' : ' disabled';
+    const tv = d ? d.tldr : (t.tldr || ''), nv = d ? d.next : (t.next || []).join('\n');
+    if (!d) TSHOWN[k] = tlKey(t);
+    return '<tr class="dnote tl"><td></td><td colspan="' + span + '"><div class="tlgrid">'
+      + '<label>TLDR<textarea class="tlf" data-k="' + k + '" data-f="tldr" rows="3" maxlength="4000" placeholder="' + (tdb ? 'Where the project stands, in a sentence or two' : 'Open the page signed in to claude.ai to read and edit') + '"' + dis + '>' + esc(tv) + '</textarea></label>'
+      + '<label>Next steps (one per line)<textarea class="tlf" data-k="' + k + '" data-f="next" rows="3" placeholder="Who does what next"' + dis + '>' + esc(nv) + '</textarea></label>'
+      + '</div><span class="msg" data-tst="' + k + '">' + esc(CONFLICT[k] ? 'Not saved: someone else edited this' : d ? 'Not saved yet · saves automatically' : tlStamp(t)) + '</span> <span class="tled" data-ted="' + k + '">' + esc(edText(k)) + '</span>'
+      + '<div data-tcf="' + k + '">' + cfHtml(k) + '</div></td></tr>';
+  }
+  function paintNote(k){
+    const st = document.querySelector('[data-tst="' + k + '"]'), ed = document.querySelector('[data-ted="' + k + '"]'), cf = document.querySelector('[data-tcf="' + k + '"]');
+    if (ed) ed.textContent = edText(k);
+    if (cf) cf.innerHTML = cfHtml(k);
+    if (st && !SAVING[k]) st.textContent = CONFLICT[k] ? 'Not saved: someone else edited this' : DRAFT[k] ? 'Not saved yet · saves automatically' : tlStamp(TL[k] || {});
+  }
+  function setEditing(k){ if (MY_EDIT === k) return; MY_EDIT = k; if (room) room.presence({ editing: k, uid: myId }).catch(() => {}); }
+  const boxes = k => { const f = x => document.querySelector('textarea.tlf[data-k="' + k + '"][data-f="' + x + '"]'); return [f('tldr'), f('next')]; };
+  // 12/4: "changed" means the saved text differs from the text this viewer's boxes showed when typing began (TSHOWN, set each time the row is drawn).
+  // The old test compared save times with the newest copy in memory, so a save that arrived while the cursor sat in a box was overwritten without warning.
+  const remoteChanged = (k, r) => tlKey(r) !== (BASE[k] ? BASE[k].key : tlKey(null));
+  async function saveTl(k){
+    if (!tdb || !DRAFT[k] || CONFLICT[k]) return;
+    if (SAVING[k]) { clearTimeout(tlTimers[k]); tlTimers[k] = setTimeout(() => saveTl(k), 600); return; }
+    const d = DRAFT[k], tldr = d.tldr.trim(), next = d.next.split('\n').map(x => x.trim()).filter(Boolean);
+    const st = document.querySelector('[data-tst="' + k + '"]'), say = m => { if (st) st.textContent = m; };
+    // 12/4 (Matt): never cut text without saying so. Over the limit, nothing is saved and the text stays in the box.
+    if (tldr.length > 4000) { say('Not saved: the TLDR is over 4,000 characters. Shorten it and it will save.'); return; }
+    if (next.length > 30) { say('Not saved: more than 30 next steps. Remove some and it will save.'); return; }
+    SAVING[k] = true; say('Saving…');
+    const ref = tdb.doc('tldr/' + k);
+    try {
+      let lease = null; try { lease = await ref.acquire({ holder: TAB_ID, ttlMs: 5000 }); } catch(e) {}
+      if (lease && lease.acquired === false) { SAVING[k] = false; tlTimers[k] = setTimeout(() => saveTl(k), 1200); return; }
+      const snap = await ref.get(), remote = snap.exists ? (snap.data() || {}) : null;
+      if (remoteChanged(k, remote) && tlKey(remote) !== tlKey({ tldr, next })) { SAVING[k] = false; CONFLICT[k] = remote; await namesFor([remote.by]); paintNote(k); return; }
+      if (myId === null && usr && usr.id) { try { myId = await usr.id(); } catch(e) {} }
+      const doc = { tldr, next, updatedAt: Date.now(), by: myId || null, tab: TAB_ID };
+      const r0 = remote || {};
+      try { await tdb.doc('tldr_hist/' + k + '_' + doc.updatedAt).set({ key: k, before: { tldr: r0.tldr || '', next: r0.next || [], updatedAt: r0.updatedAt || null, by: r0.by || null }, after: doc }); } catch(e) {}
+      await ref.set(doc);
+      TL[k] = doc; BASE[k] = { key: tlKey(doc) }; TSHOWN[k] = tlKey(doc); SAVING[k] = false;
+      const [a, b] = boxes(k);
+      if (a && b && a.value === d.tldr && b.value === d.next) { delete DRAFT[k]; say('Saved'); }
+      else { DRAFT[k] = { tldr: a ? a.value : d.tldr, next: b ? b.value : d.next }; saveTl(k); }   // typed during the save: save again
+    } catch(e) { SAVING[k] = false; say('Could not save. Will retry when you type again.'); }
+  }
+  const tip = (inner, text, cls) => '<span class="tip ' + (cls||'') + '" tabindex="0" data-tip="' + esc(text) + '">' + inner + '</span>';
+  function nextPlan(p){ const base = BASIS === 't7' && D.t7 ? D.t7.plan_wk : D.week; const w = Object.keys(p.planwk||{}).filter(k => k > base && p.planwk[k] > 0).sort()[0]; /* 12/10: the trailing-7-day view's plan week is the current week */ return w ? { w: w, q: p.planwk[w] } : null; }
+  function pillP(p, actual, plan){
+    if (p.has_plan) return pill(actual, plan, true);
+    const n = nextPlan(p);
+    return n ? '<span class="pill n">plan starts ' + wkLabel(n.w) + '</span>' : '<span class="pill n">no plan</span>';
+  }
+  const TBD = '<span class="muted" title="The forecast has no hours for this project yet">TBD</span>';
+  function renderSummary(){
+    const ae = document.activeElement; if (PRESS || (ae && ae.classList && ae.classList.contains('tlf'))) { sumPending = true; return; }
+    sumPending = false;
+    let h = '';
+    const PV = PROJ.map(V);
+    const heads = GROUP === 'type' ? TYPES : Array.from(new Set(PV.map(p => p.pod))).sort();
+    heads.forEach(st => {
+      const list = PV.filter(sampOk).filter(p => (GROUP === 'type' ? (p.type === 'Samples' ? 'Actively Allocating' : p.type) : p.pod) === st).sort((a,b) => ((b.has_plan ? b.need||0 : -1) - (a.has_plan ? a.need||0 : -1)) || (b.active - a.active));
+      if (!list.length && GROUP !== 'type') return;
+      h += '<tr class="sect"><th colspan="12">' + esc(st) + ' (' + list.length + ')</th></tr>';
+      list.forEach(p => {
+      const alt = p.codes.slice(1), moreUse = p.use.slice(1);
+      const isNew = p.first_seen && (Date.now() - Date.parse(p.first_seen)) < 864e5;
+      const code = (isNew ? '<span class="newtag">New</span>' : '') + (p.codes.length ? esc(p.codes[0]) + (p.codes.length > 1 ? '<br><span class="aka">(aka ' + esc(p.codes.slice(1).join(', ')) + ')</span>' : '') : esc(p.use[0].replace(/^\[[^\]]*\]\s*/, '')) + '<br><span class="aka">(no codename yet)</span>');
+      const fc = FC[p.key], fcd = fc && /^\d{4}-\d{2}-\d{2}/.test(fc.date || '') ? ' (' + wkLabel(fc.date.slice(0, 10)) + ')' : '';
+      const fctag = fc && fc.text ? '<br>' + tip('Clarification needed', 'Forecast note' + fcd + ': ' + fc.text, 'fcflag') : '';
+      const more = moreUse.length ? ' ' + tip('+' + moreUse.length + ' more', 'Also: ' + moreUse.join('; '), 'small muted') : '';
+      const isOpen = open.has(p.key);
+      h += '<tr class="prow" tabindex="0" data-k="' + p.key + '" aria-expanded="' + isOpen + '"><td class="cn"><span class="caret">' + (isOpen ? '▾' : '▸') + '</span>' + code + (GROUP === 'pod' && p.type !== 'Samples' ? '<span class="tag">' + esc(p.type) + '</span>' : '') + '</td><td>' + esc(p.use[0]) + more + fctag + '</td>'
+        + '<td>' + esc(p.pod) + '</td><td>' + esc(p.owner || '–') + '</td><td>' + (isSamp(p) ? '<span class="tag samp" style="margin-left:0">Samples</span>' : '<span class="muted">–</span>') + '</td>'
+        + '<td class="num">' + fmt(p.active) + '</td><td class="num">' + (p.has_plan ? fmt(p.need) : '–') + '</td><td class="num">' + pillP(p, p.active, p.need) + '</td>'
+        + '<td class="num">' + fmt(p.dps) + '</td><td class="num">' + (p.has_plan ? fmt(p.dpneed) : '–') + '</td><td class="num">' + pillP(p, p.dps, p.dpneed) + '</td><td class="num muted small">to come</td></tr>';
+      if (isOpen){
+        h += tldrRow(p.key, 11);
+        p.doms.forEach(d => {
+          const hasN = d.need != null, hasD = d.dpn != null, off = d.kind !== 'plan';
+          const tag = d.kind === 'old' ? ' <span class="muted">(not in this week\'s plan)</span>' : d.kind === 'none' ? ' <span class="muted">(work not placed in a plan domain)</span>' : '';
+          h += '<tr class="drow' + (off ? ' off' : '') + '"><td></td><td colspan="4">' + esc(d.d) + tag + '</td>'
+            + '<td class="num">' + fmt(d.a) + '</td><td class="num">' + (hasN ? fmt(d.need) : '–') + '</td><td class="num">' + (off || !p.has_plan ? '' : pill(d.a, d.need, hasN)) + '</td>'
+            + '<td class="num">' + fmt(d.dp) + '</td><td class="num">' + (hasD ? fmt(d.dpn) : '–') + '</td><td class="num">' + (off || d.dp == null || !p.has_plan ? '' : pill(d.dp, d.dpn, hasD)) + '</td><td></td></tr>';
+        });
+        const inc = p.pipes.filter(q => q.inc), exc = p.pipes.filter(q => !q.inc);
+        const srcWord = s => s.replace('airtable', 'Airtable').replace('platform', 'platform project').replace('crosswalk', 'supply crosswalk').replace(/\+/g, ', ');
+        let ql = '<ul class="qlist">' + inc.map(q => '<li>' + esc(q.n) + ' <span class="muted">(' + esc(srcWord(q.s)) + (q.a ? '; ' + q.a + ' active' : '') + ')</span></li>').join('') + '</ul>';
+        if (exc.length) ql += '<p class="muted" style="margin:6px 0 0">Left out: ' + exc.map(q => esc(q.n)).join(', ') + '</p>';
+        const np = !p.has_plan && nextPlan(p);
+        h += '<tr class="dnote"><td></td><td colspan="11"><div>' + (np ? 'The ramp plan starts the week of ' + wkLabel(np.w) + ' with ' + fmt(np.q) + ' experts; it has no row for this week. ' : '') + esc(p.method) + (p.doms.length > 1 && p.key !== 'mosaic' ? ' An expert who worked in two domains counts in both, so domain rows can add to more than the project total.' : '') + '</div>'
+          + (p.pipes.length ? '<details><summary>Pipelines counted (' + inc.length + ')</summary>' + ql + '</details>' : '<div>No pipeline is mapped to this project in Airtable, the platform or the supply crosswalk.</div>') + '<div style="margin-top:8px"><button type="button" class="btn small godeep" data-k="' + p.key + '">Open deep-dive for ' + esc(name(p)) + ' →</button></div></td></tr>';
+      }
+      });
+    });
+    $('sumbody').innerHTML = h;
+    let u = '';
+    let lastB = null;
+    UP.forEach(p => {
+      if ((p.bucket || '') !== lastB) { lastB = p.bucket || ''; if (lastB) u += '<tr class="grp"><td colspan="5"><strong>' + esc(lastB) + '</strong></td></tr>'; }
+      const isOpen = open.has(p.key);
+      u += '<tr class="prow" tabindex="0" data-k="' + p.key + '" aria-expanded="' + isOpen + '"><td class="cn"><span class="caret">' + (isOpen ? '▾' : '▸') + '</span>' + esc(p.name) + '</td><td>' + esc(p.pod) + '</td><td>' + (p.start ? wkLabel(p.start) : TBD) + '</td><td class="num">' + (p.peak ? fmt(p.peak) : TBD) + '</td><td class="num">' + (p.hrs ? fmt(p.hrs) : TBD) + '</td></tr>';   // 12/4 (Matt): a picked project the forecast has no hours for yet reads TBD, not 0
+      if (isOpen) u += tldrRow(p.key, 4);
+    });
+    $('upbody').innerHTML = u || '<tr><td colspan="5" class="muted">No projects picked for discussion.</td></tr>';
+  }
+  function toggleRow(tr){ const k = tr.dataset.k; open.has(k) ? open.delete(k) : open.add(k); renderSummary(); const n = document.querySelector('tr.prow[data-k="' + k + '"]'); if (n) n.focus(); }
+  document.querySelectorAll('#sampf button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.s === SAMP ? 'true' : 'false'); b.addEventListener('click', () => {
+    SAMP = b.dataset.s; document.querySelectorAll('#sampf button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    try { localStorage.setItem('spd-samp', SAMP); } catch(e){} renderSummary(); }); });
+  document.querySelectorAll('#basis button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.b === BASIS ? 'true' : 'false'); if (b.dataset.b === 't7' && !D.t7) b.disabled = true; b.addEventListener('click', () => {
+    BASIS = b.dataset.b; document.querySelectorAll('#basis button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    try { localStorage.setItem('spd-basis', BASIS); } catch(e){} setSub(); renderSummary(); }); });
+  document.querySelectorAll('#groupby button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.g === GROUP ? 'true' : 'false'); b.addEventListener('click', () => {
+    GROUP = b.dataset.g; document.querySelectorAll('#groupby button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    try { localStorage.setItem('spd-group', GROUP); } catch(e){} renderSummary(); }); });
+  ['sumbody', 'upbody'].forEach(id => {
+    $(id).addEventListener('focusin', e => { const ta = e.target.closest('textarea.tlf'); if (ta && tCanWrite) setEditing(ta.dataset.k); });
+    $(id).addEventListener('input', e => { const ta = e.target.closest('textarea.tlf'); if (!ta) return; const k = ta.dataset.k;
+      if (!DRAFT[k]) BASE[k] = { key: k in TSHOWN ? TSHOWN[k] : tlKey(TL[k]) };
+      const [a, b] = boxes(k); DRAFT[k] = { tldr: a ? a.value : '', next: b ? b.value : '' }; paintNote(k);
+      clearTimeout(tlTimers[k]); tlTimers[k] = setTimeout(() => saveTl(k), 1500); });
+    $(id).addEventListener('focusout', e => { const ta = e.target.closest('textarea.tlf'); if (!ta) return; const k = ta.dataset.k; clearTimeout(tlTimers[k]); saveTl(k);
+      setTimeout(() => { const ae = document.activeElement; if (!(ae && ae.classList && ae.classList.contains('tlf'))) setEditing(null); if (sumPending) renderSummary(); }, 0); });
+    $(id).addEventListener('click', e => { const bt = e.target.closest('[data-tlact]'); if (!bt) return; const k = bt.dataset.k, c = CONFLICT[k]; if (!c) return;
+      const [a, b] = boxes(k); BASE[k] = { key: tlKey(c) }; delete CONFLICT[k];
+      if (bt.dataset.tlact === 'theirs') { delete DRAFT[k]; TSHOWN[k] = tlKey(c); if (a) a.value = c.tldr || ''; if (b) b.value = (c.next || []).join('\n'); paintNote(k); return; }
+      if (bt.dataset.tlact === 'combine' && a && b) {
+        a.value = [c.tldr || '', a.value].filter(x => x.trim()).join('\n\n');
+        b.value = [...new Set([...(c.next || []), ...b.value.split('\n').map(x => x.trim()).filter(Boolean)])].join('\n');
+      }
+      DRAFT[k] = { tldr: a ? a.value : '', next: b ? b.value : '' }; paintNote(k); saveTl(k); });
+  });
+  $('upbody').addEventListener('click', e => { if (e.target.closest('textarea')) return; const tr = e.target.closest('tr.prow'); if (tr) toggleRow(tr); });
+  $('upbody').addEventListener('keydown', e => { const tr = e.target.closest('tr.prow'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleRow(tr); } });
+  function goDeep(k){
+    $('f-proj').value = k; setBtn();
+    document.getElementById('tab-deep').click();
+    if (ECS) { fillFilters(); renderDeep(); }
+    renderIssues(); window.scrollTo(0, 0);
+  }
+  $('sumbody').addEventListener('click', e => { const g = e.target.closest('button.godeep'); if (g) { goDeep(g.dataset.k); return; } if (e.target.closest('details')) return; const tr = e.target.closest('tr.prow'); if (tr) toggleRow(tr); });
+  $('sumbody').addEventListener('keydown', e => { const tr = e.target.closest('tr.prow'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleRow(tr); } });
+  renderSummary();
+
+  /* ---------- deep-dive ---------- */
+  let ECS = null, loading = false;
+  const opt = (v, t) => '<option value="' + esc(v) + '">' + esc(t) + '</option>';
+  const BYPLAN = PROJ.slice().sort((a,b) => ((b.has_plan ? b.need||0 : -1) - (a.has_plan ? a.need||0 : -1)) || (b.active - a.active));
+  $('f-proj').innerHTML = BYPLAN.map(p => opt(p.key, name(p) + ': ' + p.use[0])).join('');
+  $('f-proj').value = BYPLAN[0].key;
+  const projLabel = p => name(p) + ': ' + p.use[0];
+  function setBtn(){ $('pc-btn').textContent = projLabel(BYKEY[$('f-proj').value]); }
+  function drawList(){
+    const t = $('f-search').value.trim().toLowerCase(), cur = $('f-proj').value;
+    const hits = BYPLAN.filter(p => !t || p.codes.concat(p.use).join(' ').toLowerCase().includes(t));
+    $('pc-list').innerHTML = hits.length ? hits.map(p => '<button type="button" role="option" data-k="' + p.key + '" aria-selected="' + (p.key === cur) + '">' + esc(projLabel(p)) + '</button>').join('') : '<span class="msg" style="padding:6px 8px">No project matches.</span>';
+  }
+  function closePop(){ $('pc-pop').hidden = true; $('pc-btn').setAttribute('aria-expanded', 'false'); }
+  function pick(k){ $('f-proj').value = k; setBtn(); closePop(); $('f-proj').dispatchEvent(new Event('change')); $('pc-btn').focus(); }
+  $('pc-btn').addEventListener('click', () => {
+    if (!$('pc-pop').hidden) { closePop(); return; }
+    $('pc-pop').hidden = false; $('pc-btn').setAttribute('aria-expanded', 'true'); $('f-search').value = ''; drawList(); $('f-search').focus();
+  });
+  $('f-search').addEventListener('input', drawList);
+  $('f-search').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('pc-list').querySelector('button'); if (f) pick(f.dataset.k); } });
+  $('pc-list').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) pick(b.dataset.k); });
+  document.addEventListener('click', e => { if (!$('pc-pop').hidden && !e.target.closest('.combo')) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pc-pop').hidden) { closePop(); $('pc-btn').focus(); } });
+  setBtn();
+  function loadEcs(){
+    if (ECS || loading) return; loading = true;
+    const get = (DB && DB.run && DB.db) ? Promise.all(Array.from({ length: DB.ecs_parts || 0 }, (_, i) => DB.db.doc('dash/ecs' + i + '_' + DB.run).get())).then(ps => { if (!ps.length || ps.some(p => !p.exists)) throw new Error('missing part'); return unpack(ps.map(p => p.data().gz).join('')); })
+      : fetch('ecs.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    get.then(j => { ECS = j; $('deepmsg').textContent = ''; fillFilters(); renderDeep(); })
+      .catch(() => { loading = false; $('deepmsg').textContent = 'Could not load the expert records. Reload the page to try again.'; });
+  }
+  function rows(){ return (ECS && ECS[$('f-proj').value]) || []; }
+  function fillFilters(){
+    const rs = rows(), wk = {}, dm = {}, sc = {};
+    rs.forEach(r => { if (r[0]) wk[r[0]] = (wk[r[0]]||0)+1; sc[r[1]] = (sc[r[1]]||0)+1; new Set(r[2].concat(r[5])).forEach(d => dm[d] = (dm[d]||0)+1); });
+    $('f-week').innerHTML = opt('', 'All weeks') + Object.keys(wk).sort().reverse().map(w => opt(w, 'Week of ' + wkLabel(w) + ' (' + wk[w] + ')')).join('');
+    $('f-dom').innerHTML = opt('', 'All domains') + Object.keys(dm).sort((a,b) => dm[b]-dm[a]).slice(0, 80).map(d => opt(d, d + ' (' + dm[d] + ')')).join('');
+    $('f-src').innerHTML = opt('', 'All sources') + Object.keys(sc).sort((a,b) => sc[b]-sc[a]).map(s => opt(s, s + ' (' + sc[s] + ')')).join('');
+  }
+  function filtered(){
+    const w = $('f-week').value, d = $('f-dom').value, s = $('f-src').value;
+    return rows().filter(r => (!w || r[0] === w) && (!s || r[1] === s) && (!d || r[2].includes(d) || r[5].includes(d)));
+  }
+  function renderDeep(){
+    if (!ECS) return;
+    const rs = filtered(), tot = rs.length, asg = rs.filter(r => r[3]).length, sub = rs.filter(r => r[4]).length, noRec = rs.filter(r => !r[6]).length;
+    const bar = (lab, n, tp) => '<div class="frow"><div class="flab">' + (tp ? tip(lab, tp) : lab) + '</div><div class="fbar"><i style="width:' + (tot ? Math.max(n / tot * 100, n ? 0.6 : 0) : 0) + '%"></i></div><div class="fval">' + fmt(n) + '<span>' + (tot ? Math.round(n / tot * 100) + '% of allocated' : '') + '</span></div></div>';
+    $('funnel').innerHTML = bar('Total allocated', tot, noRec + ' of these have a Platform role on the project but no allocation record') + bar('Ever assigned a Platform role', asg) + bar('Ever submitted', sub);
+    if (!tot) $('funnel').innerHTML += '<p class="msg">No experts match these filters.</p>';
+    drawTrend(rs);
+  }
+  let METRIC = 'active';
+  const MLAB = { active: 'Active experts', alloc: 'Allocated', role: 'Assigned a Platform role' };
+  function drawTrend(rs){
+    const p = BYKEY[$('f-proj').value], weeks = [], end = new Date(D.week + 'T00:00:00'), showPlan = $('showplan').getAttribute('aria-pressed') === 'true';
+    const iso = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    // 12/1: 16 weeks up to the reporting week, then every later week through the plan's last week (it used to stop 2 weeks out). At least 2 later weeks; 156 is only a guard against a mistyped plan date.
+    const futPlan = Object.keys(p.planwk || {}).filter(k => k > D.week && p.planwk[k] != null).sort(), lastPlan = futPlan.length ? futPlan[futPlan.length - 1] : null;
+    const nFut = Math.min(156, Math.max(2, lastPlan ? Math.round((new Date(lastPlan + 'T00:00:00') - end) / 6048e5) : 0));
+    for (let i = 15; i >= -nFut; i--){ const d = new Date(end); d.setDate(d.getDate() - 7 * i); weeks.push(iso(d)); }
+    const nAct = weeks.length - nFut, idx = Object.fromEntries(weeks.map((w,i) => [w,i])), every = Math.max(2, Math.ceil(weeks.length / 12));
+    let a = weeks.slice(0, nAct).map(() => 0);
+    if (METRIC === 'active'){ const wk = D.weekly[p.key] || {}; a = weeks.slice(0, nAct).map(w => wk[w] || 0); }
+    else { const c = METRIC === 'alloc' ? 0 : 3; rs.forEach(r => { const i = idx[r[c]]; if (i != null && i < nAct) a[i]++; }); }
+    const plan = weeks.map(w => (p.planwk && p.planwk[w] != null) ? p.planwk[w] : null);
+    const max = Math.max(1, ...a, ...(showPlan ? plan.filter(v => v != null) : [])), W = 900, H = 260, L = 48, R = 14, T = 12, B = 30;
+    const step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step || 1;
+    const x = i => L + i * (W - L - R) / (weeks.length - 1), y = v => T + (H - T - B) * (1 - v / nice);
+    let s = '';
+    for (let g = 0; g <= 4; g++){ const v = nice * g / 4; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>'; }
+    weeks.forEach((w,i) => { if ((weeks.length - 1 - i) % every === 0) s += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle">' + wkLabel(w) + '</text>'; });
+    if (showPlan){
+      let seg = [];
+      const flush = () => { if (seg.length > 1) s += '<polyline fill="none" stroke="var(--s3)" stroke-width="2" stroke-dasharray="5 4" points="' + seg.join(' ') + '"/>'; seg = []; };
+      plan.forEach((v,i) => { if (v == null) { flush(); return; } seg.push(x(i) + ',' + y(v)); s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3" fill="var(--s3)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + ' requested</title></circle>'; });
+      flush();
+    }
+    s += '<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="' + a.map((v,i) => x(i) + ',' + y(v)).join(' ') + '"/>';
+    a.forEach((v,i) => { s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === nAct - 1 ? 4 : 2.5) + '" fill="var(--s1)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + '</title></circle>'; });
+    $('trend').innerHTML = s;
+    $('leg-m').textContent = MLAB[METRIC]; $('leg-p').hidden = !showPlan;
+    $('trendnote').textContent = (METRIC === 'active' ? 'Experts who submitted their own work that week. This line covers the whole project and does not follow the week, domain or source filters. '
+      : METRIC === 'alloc' ? 'Experts by the week of their first allocation; follows the filters above. ' : 'Experts by the week they were first assigned a Platform role on the project; follows the filters above. ')
+      + 'Weeks start on Monday. Weeks after the reporting week show the plan only' + (lastPlan ? ', through the plan\'s last week (' + wkLabel(lastPlan) + ').' : '.') + (showPlan && !plan.some(v => v != null) ? ' This project has no plan rows in these weeks.' : '');
+  }
+  document.querySelectorAll('#metric button').forEach(b => b.addEventListener('click', () => { METRIC = b.dataset.m; document.querySelectorAll('#metric button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); drawTrend(filtered()); }));
+  $('showplan').addEventListener('click', () => { const b = $('showplan'); b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); drawTrend(filtered()); });
+  $('f-proj').addEventListener('change', () => { fillFilters(); renderDeep(); renderIssues(); });
+  ['f-week','f-dom','f-src'].forEach(id => $(id).addEventListener('change', renderDeep));
+
+  /* ---------- issues ---------- */
+  let ISS = [], db = null, canWrite = true, tabId = Math.random().toString(36).slice(2);
+  let issPending = false; const noteTimers = {};
+  // 12/4 (Matt): issue notes save like the project notes. A note is saved only after typing in it. Before saving, the page takes a 5-second lock and
+  // re-reads the note; if someone else changed it since this viewer's box was drawn, nothing is written and the viewer picks Combine both / Keep mine /
+  // Keep theirs. Every save is logged to issues_hist (text before and after). Unsaved text lives in NDRAFT so a redraw never wipes it.
+  const NDRAFT = {}, NBASE = {}, NCONF = {}, NSAVING = {}, NSHOWN = {};
+  const nbox = id => Array.from(document.querySelectorAll('textarea.note')).find(t => t.dataset.id === id) || null;
+  const nel = (a, id) => Array.from(document.querySelectorAll('[' + a + ']')).find(x => x.getAttribute(a) === id) || null;
+  const nStatus = id => id in NCONF ? 'Not saved: someone else edited this' : id in NDRAFT ? 'Not saved yet · saves automatically' : '';
+  function ncfHtml(id){
+    const c = NCONF[id]; if (!c) return '';
+    return '<div class="tlconf"><div><b>' + esc(c.by ? nm(c.by) : 'Someone else') + '</b> changed this note while you were typing. Yours is not saved yet.</div>'
+      + '<div class="theirs">' + esc(c.note || '(empty)') + '</div>'
+      + '<div class="row"><button type="button" class="btn small" data-nact="combine" data-nid="' + esc(id) + '">Combine both</button><button type="button" class="btn small" data-nact="mine" data-nid="' + esc(id) + '">Keep mine</button><button type="button" class="btn small" data-nact="theirs" data-nid="' + esc(id) + '">Keep theirs</button></div></div>';
+  }
+  function paintN(id){ const st = nel('data-st', id), cf = nel('data-ncf', id); if (cf) cf.innerHTML = ncfHtml(id); if (st && !NSAVING[id]) st.textContent = nStatus(id); }
+  function renderIssues(){
+    const ae = document.activeElement; if (PRESS || (ae && ae.classList && ae.classList.contains('note'))) { issPending = true; return; }
+    issPending = false;
+    const f = $('f-proj').value, showRes = $('i-showres').checked;
+    const order = Object.fromEntries(PROJ.map((p,i) => [p.key,i]));
+    const list = ISS.filter(i => i.pkey === f && (showRes || !i.resolved))
+      .sort((a,b) => (order[a.pkey]-order[b.pkey]) || (a.resolved - b.resolved) || ((a.src === 'manual') - (b.src === 'manual')) || String(b.date||'').localeCompare(String(a.date||'')));
+    $('issbody').innerHTML = list.map(i => {
+      const link = i.link && /^https:\/\//.test(i.link) ? ' · <a href="' + esc(i.link) + '" target="_blank" rel="noopener">open thread</a>' : '';
+      const src = i.src === 'manual' ? 'Added by hand' + (i.date ? ' · ' + esc(i.date) : '') : 'Slack' + (i.channel ? ' · ' + esc(i.channel) : '') + (i.date ? ' · ' + esc(i.date) : '') + link;
+      if (!(i.id in NDRAFT)) NSHOWN[i.id] = String(i.note || '');
+      return '<tr class="' + (i.resolved ? 'resolved' : '') + '"><td>' + esc(i.text) + '</td><td class="notecell"><textarea class="note" rows="2" maxlength="2000" data-id="' + esc(i.id) + '" aria-label="Notes" placeholder="Add a note"' + (db && canWrite ? '' : ' disabled') + '>' + esc(i.id in NDRAFT ? NDRAFT[i.id] : (i.note || '')) + '</textarea><span class="msg" data-st="' + esc(i.id) + '">' + esc(nStatus(i.id)) + '</span><div data-ncf="' + esc(i.id) + '">' + ncfHtml(i.id) + '</div>' + '</td><td class="src">' + src + '</td><td><button class="btn small" data-id="' + esc(i.id) + '" data-res="' + (i.resolved ? 1 : 0) + '"' + (db && canWrite ? '' : ' disabled') + '>' + (i.resolved ? 'Reopen' : 'Resolve') + '</button></td></tr>';
+    }).join('');
+    $('iss-empty').textContent = list.length ? '' : (db ? 'No open supply issues recorded for this project.' : $('iss-empty').textContent);
+  }
+  $('i-showres').addEventListener('change', renderIssues);
+  async function saveNote(id){
+    if (!db || !(id in NDRAFT) || id in NCONF) return;
+    if (NSAVING[id]) { clearTimeout(noteTimers[id]); noteTimers[id] = setTimeout(() => saveNote(id), 600); return; }
+    const val = NDRAFT[id], st = nel('data-st', id), say = m => { const e = nel('data-st', id) || st; if (e) e.textContent = m; };
+    if (val.length > 2000) { say('Not saved: the note is over 2,000 characters. Shorten it and it will save.'); return; }
+    NSAVING[id] = true; say('Saving…');
+    const ref = db.doc('issues/' + id);
+    try {
+      let lease = null; try { lease = await ref.acquire({ holder: TAB_ID, ttlMs: 5000 }); } catch(e) {}
+      if (lease && lease.acquired === false) { NSAVING[id] = false; noteTimers[id] = setTimeout(() => saveNote(id), 1200); return; }
+      const snap = await ref.get(); if (!snap.exists) throw new Error('issue not found');
+      const r = snap.data() || {}, rn = String(r.note || '');
+      if (rn !== NBASE[id] && rn !== val) { NSAVING[id] = false; NCONF[id] = { note: rn, by: r.note_by || null }; await namesFor([r.note_by]); paintN(id); return; }
+      if (rn !== val) {
+        if (myId === null && usr && usr.id) { try { myId = await usr.id(); } catch(e) {} }
+        const at = Date.now(), patch = { note: val, note_at: new Date(at).toISOString(), note_by: myId || null };
+        try { await db.doc('issues_hist/' + id + '_' + at).set({ id: id, pkey: r.pkey || null, before: { note: rn, note_at: r.note_at || null, note_by: r.note_by || null }, after: patch }); } catch(e) {}
+        await ref.update(patch);
+        const it = ISS.find(x => x.id === id); if (it) Object.assign(it, patch);
+      }
+      NBASE[id] = val; NSAVING[id] = false;
+      const ta = nbox(id);
+      if (!ta || ta.value === val) { delete NDRAFT[id]; NSHOWN[id] = val; say('Saved'); }
+      else { NDRAFT[id] = ta.value; saveNote(id); }   // typed during the save: save again
+    } catch(e) { NSAVING[id] = false; say('Could not save. Will retry when you type again.'); }
+  }
+  $('issbody').addEventListener('input', e => { const ta = e.target.closest('textarea.note'); if (!ta) return; const id = ta.dataset.id;
+    if (!(id in NDRAFT)) NBASE[id] = id in NSHOWN ? NSHOWN[id] : String((ISS.find(x => x.id === id) || {}).note || '');   // what the box showed when typing began
+    NDRAFT[id] = ta.value; paintN(id); clearTimeout(noteTimers[id]); noteTimers[id] = setTimeout(() => saveNote(id), 1500); });
+  $('issbody').addEventListener('focusout', e => { const ta = e.target.closest('textarea.note'); if (!ta) return; const id = ta.dataset.id;
+    if (id in NDRAFT) { clearTimeout(noteTimers[id]); saveNote(id); }
+    setTimeout(() => { if (issPending) renderIssues(); }, 0); });
+  $('issbody').addEventListener('click', e => {
+    const nb = e.target.closest('[data-nact]'); if (!nb) return; const id = nb.dataset.nid, c = NCONF[id]; if (!c) return;
+    const ta = nbox(id), act = nb.dataset.nact;
+    if (act === 'combine' && ta && [c.note, ta.value].filter(x => x.trim()).join('\n').length > 2000) { const st = nel('data-st', id); if (st) st.textContent = 'Both notes together are over 2,000 characters. Shorten yours, then combine.'; return; }
+    NBASE[id] = c.note; delete NCONF[id];
+    if (act === 'theirs') { delete NDRAFT[id]; NSHOWN[id] = c.note; if (ta) ta.value = c.note; paintN(id); return; }
+    if (act === 'combine' && ta) ta.value = [c.note, ta.value].filter(x => x.trim()).join('\n');
+    if (ta) NDRAFT[id] = ta.value; paintN(id); saveNote(id); });
+  $('issbody').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (!b || !db) return;
+    b.disabled = true;
+    db.doc('issues/' + b.dataset.id).update({ resolved: b.dataset.res !== '1', resolved_at: new Date().toISOString() }).catch(err => { $('i-msg').textContent = 'Could not save: ' + (err && err.message || 'no write access') + '.'; b.disabled = false; });
+  });
+  $('i-add').addEventListener('click', () => {
+    const text = $('i-text').value.trim(); if (!text) { $('i-msg').textContent = 'Write the issue first.'; return; }
+    if (!db) { $('i-msg').textContent = 'Saving is not available in this view.'; return; }
+    $('i-add').disabled = true; $('i-msg').textContent = 'Saving…';
+    const today = new Date(); const date = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+    db.collection('issues').add({ pkey: $('f-proj').value, text: text.slice(0, 600), src: 'manual', date: date, resolved: false, tab: tabId })
+      .then(() => { $('i-text').value = ''; $('i-msg').textContent = 'Added.'; })
+      .catch(err => { $('i-msg').textContent = 'Could not save: ' + (err && err.message || 'no write access') + '.'; })
+      .then(() => { $('i-add').disabled = false; });
+  });
+  $('iss-empty').textContent = 'Loading issues…';
+  const timer = setTimeout(() => { if (!db) $('iss-empty').textContent = 'Issues are stored with this page and could not be loaded in this view. Open the page signed in to claude.ai.'; }, 10000);
+  if (window.claude && window.claude.use){
+    window.claude.use('db').then(d => {
+      if (!d) { clearTimeout(timer); $('iss-empty').textContent = 'Issues are stored with this page and are not available in this view.'; $('i-add').disabled = true; return; }
+      db = d; tdb = d; renderSummary(); initMap(d);
+      window.claude.use('user').then(async u => { usr = u; if (u && u.id) { try { myId = await u.id(); } catch(e) {} } await namesFor(Object.values(TL).map(t => t && t.by)); renderSummary(); }).catch(() => {});
+      window.claude.use('room').then(r => { if (!r) return; room = r; if (MY_EDIT) r.presence({ editing: MY_EDIT, uid: myId }).catch(() => {});
+        r.onPeers(async ch => { const old = Object.keys(EDITORS); old.forEach(k => delete EDITORS[k]); const ids = [];
+          ch.peers.forEach(pr => { if (pr.sameTab || pr.kind !== 'viewer') return; const k = pr.presence && pr.presence.editing; if (typeof k !== 'string') return; const id = pr.by || (typeof pr.presence.uid === 'string' ? pr.presence.uid : null); (EDITORS[k] = EDITORS[k] || []).push(id); if (id) ids.push(id); });
+          await namesFor(ids); [...new Set([...old, ...Object.keys(EDITORS)])].forEach(paintNote); }, () => {});
+      }).catch(() => {});
+      db.doc('fcnote/all').onSnapshot(snap => { const x = snap.exists ? snap.data() : null; FC = x && typeof x === 'object' ? x : {}; $('fckey').hidden = !PROJ.some(p => FC[p.key] && FC[p.key].text); renderSummary(); }, () => {});
+      db.collection('tldr').onSnapshot(snap => { const m = {}; snap.docs.forEach(x => { m[x.id] = x.data(); }); TL = m; Object.keys(DRAFT).forEach(k => { const r = TL[k]; if (!CONFLICT[k] && !SAVING[k] && remoteChanged(k, r) && tlKey(r) !== tlKey({ tldr: DRAFT[k].tldr.trim(), next: DRAFT[k].next.split('\n').map(x => x.trim()).filter(Boolean) })) CONFLICT[k] = r; });
+        namesFor(Object.values(TL).map(t => t && t.by)).then(() => renderSummary()); renderSummary(); }, () => {});
+      window.claude.use('user').then(u => u && u.can ? u.can('data.write') : null).then(c => { if (c === false) { canWrite = false; tCanWrite = false; renderSummary(); $('i-add').disabled = true; $('i-msg').textContent = 'You can read issues but not add or resolve them.'; renderIssues(); } }).catch(() => {});
+      db.collection('issues').onSnapshot(snap => { clearTimeout(timer); ISS = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); $('iss-empty').textContent = '';
+        Object.keys(NDRAFT).forEach(id => { const it = ISS.find(x => x.id === id); if (!it || id in NCONF || NSAVING[id]) return; const rn = String(it.note || '');
+          if (rn !== NBASE[id] && rn !== NDRAFT[id]) { NCONF[id] = { note: rn, by: it.note_by || null }; namesFor([it.note_by]).then(() => paintN(id)); paintN(id); } });
+        renderIssues(); },
+        () => { clearTimeout(timer); $('iss-empty').textContent = 'Could not load issues.'; });
+    });
+  } else { clearTimeout(timer); $('iss-empty').textContent = 'Issues are stored with this page and are not available in this view.'; $('i-add').disabled = true; }
+
+  try { const t = localStorage.getItem('spd-tab'); if (t && t !== 'summary') { const b = document.querySelector('.tabs button[data-tab="' + t + '"]'); if (b) b.click(); } } catch(e){}
+}
+/* ---------- where the numbers come from ----------
+   A nightly job (and Sync now) loads each fresh run into this page's data store: dash/current points at the run; dash/main_<run> holds the
+   summary and the approvals list; dash/ecs<i>_<run> hold the per-expert rows. All are gzip + base64. The copy baked into the page is only a fallback. */
+function unpack(b64){
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse);
+}
+(function(){
+  const INLINE = JSON.parse(document.getElementById('data').textContent);
+  let started = false;
+  const go = (D, DB) => { if (started) return; started = true; clearTimeout(timer); start(D, DB || {}); };
+  const timer = setTimeout(() => go(INLINE, null), 4000);
+  if (!(window.claude && window.claude.use) || typeof DecompressionStream === 'undefined') { go(INLINE, null); return; }
+  window.claude.use('db').then(d => {
+    if (!d) return go(INLINE, null);
+    return d.doc('dash/current').get().then(c => {
+      const cur = c.exists ? c.data() : null;
+      // 12/13: a viewer who pressed Refresh all data but cannot write the shared store keeps that build for this tab only
+      let fresh = null; try { fresh = JSON.parse(sessionStorage.getItem('spd-fresh') || 'null'); } catch(e){}
+      if (fresh && fresh.cur && fresh.cur.run && fresh.cur.run > ((cur && cur.run) || '')) {
+        const part = p => { const m = /^dash\/ecs(\d+)_/.exec(p); return m && fresh.ecs[+m[1]] != null ? { get: () => Promise.resolve({ exists: true, data: () => ({ gz: fresh.ecs[+m[1]] }) }) } : d.doc(p); };
+        return unpack(fresh.main).then(x => go(x.summary, { db: { doc: part }, run: fresh.cur.run, ecs_parts: fresh.cur.ecs_parts, mapq: x.mapq }));
+      }
+      if (!cur || !cur.run) return go(INLINE, null);
+      return d.doc('dash/main_' + cur.run).get().then(m => {
+        if (!m.exists) return go(INLINE, null);
+        return unpack(m.data().gz).then(x => {
+          go(x.summary, { db: d, run: cur.run, ecs_parts: cur.ecs_parts, mapq: x.mapq });
+          d.doc('dash/current').onSnapshot(n => { const y = n.exists ? n.data() : null; if (y && y.run && y.run !== cur.run) { const el = document.getElementById('stamp-m'); if (el && !document.getElementById('newdata')) el.insertAdjacentHTML('beforeend', ' <a id="newdata" href="" style="font-weight:600">Newer data is ready: reload.</a>'); } }, () => {});
+        });
+      });
+    });
+  }).catch(() => go(INLINE, null));
+})();
+
+/* ---------- Refresh all data (12/13) ----------
+   Pulls the Airtable project list, reruns the Snowflake steps (forecast numbers and Outlook tags from AIN Forecast v3), rebuilds the page,
+   then loads the new build at once through the viewer's Snowflake connector instead of waiting for the nightly load. */
+(function(){
+  const btn = document.getElementById('refresh-btn'), msg = document.getElementById('refresh-m');
+  if (!btn || !(window.claude && window.claude.use)) return;
+  let mcp = null, db = null, owner = false;
+  window.claude.use('mcp').then(m => { mcp = m || null; btn.hidden = !mcp; }).catch(() => {});
+  window.claude.use('db').then(d => { db = d || null; }).catch(() => {});
+  window.claude.use('user').then(u => u && u.isOwner ? u.isOwner() : false).then(o => { owner = !!o; }).catch(() => {});
+  const say = t => { msg.textContent = t; };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function sql(q){
+    return mcp.callTool('Snowflake', 'sql_exec', { sql: q }).then(r => {
+      let p = r && r.payload;
+      if (!p && r && r.content && r.content[0] && r.content[0].text) { try { p = JSON.parse(r.content[0].text); } catch(e){} }
+      const v = p && p.result_set && p.result_set.data && p.result_set.data[0] ? p.result_set.data[0][0] : null;
+      if (typeof v !== 'string') return v;
+      try { return JSON.parse(v); } catch (e) { return v; }   // 12/14: the refresh request answers with the plain word "queued"
+    });
+  }
+  const file = n => sql("call SNORKEL_DB.STRATEGY.SPD_SITE_FILE('" + n + "')");
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; const t0 = Date.now();
+    try {
+      const before = await file('status.json'); const old = before && before.run;
+      await sql('call SNORKEL_DB.STRATEGY.SPD_REFRESH_REQUEST()');
+      let st = null;
+      while (Date.now() - t0 < 15 * 60000) {
+        say('Rebuilding: Airtable list, Snowflake steps, then the page. ' + Math.round((Date.now() - t0) / 60000) + ' of about 8 minutes.');
+        await wait(20000);
+        st = await file('status.json');
+        if (st && (st.state === 'FAILED' || (st.run && st.run !== old))) break;
+      }
+      if (!st || st.state !== 'OK' || st.run === old) throw new Error(st && st.state === 'FAILED' ? 'the page build stopped (' + (st.detail || 'no detail') + ')' : 'the rebuild did not finish in 15 minutes');
+      say('Loading the new data…');
+      const cur = await file('db_current.json'), main = await file('db_main.json'), ecs = [];
+      for (let i = 0; i < (cur.ecs_parts || 0); i++) ecs.push(await file('db_ecs' + i + '.json'));
+      if (owner && db) {
+        for (let i = 0; i < ecs.length; i++) await db.doc('dash/ecs' + i + '_' + cur.run).set(ecs[i]);
+        await db.doc('dash/main_' + cur.run).set(main);
+        await db.doc('dash/current').set(cur);
+      } else {
+        sessionStorage.setItem('spd-fresh', JSON.stringify({ cur: cur, main: main.gz, ecs: ecs.map(e => e.gz) }));
+      }
+      say('New data is ready. ');
+      const a = document.createElement('a'); a.href = ''; a.textContent = 'Show it'; a.style.fontWeight = '600'; msg.appendChild(a);
+    } catch (err) {
+      say('Could not refresh: ' + ((err && (err.message || err.code)) || 'unknown error') + '. The page still shows the earlier data.');
+      btn.disabled = false;
+    }
+  });
+})();
+</script>

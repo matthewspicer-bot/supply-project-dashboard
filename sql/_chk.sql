@@ -1,0 +1,6 @@
+select to_varchar(convert_timezone('America/Los_Angeles', saved_at), 'MM-DD HH24:MI:SS') saved_pt, saved_by, decisions from SNORKEL_DB.STRATEGY.SPD_DECISIONS_SAVED;
+select to_varchar(convert_timezone('America/Los_Angeles', requested_at), 'MM-DD HH24:MI:SS') req_pt, requested_by, note, to_varchar(convert_timezone('America/Los_Angeles', picked_up_at), 'HH24:MI:SS') picked from SNORKEL_DB.STRATEGY.SPD_SYNC_LOG order by requested_at desc limit 5;
+select (select count(*) from SNORKEL_DB.STRATEGY.SPD_SYNC_REQ) reqs, system$stream_has_data('SNORKEL_DB.STRATEGY.SPD_SYNC_REQ_STREAM') pending;
+select name, state, to_varchar(convert_timezone('America/Los_Angeles', scheduled_time), 'HH24:MI:SS') sched, to_varchar(convert_timezone('America/Los_Angeles', completed_time), 'HH24:MI:SS') done, left(error_message, 140) err from table(SNORKEL_DB.information_schema.task_history(scheduled_time_range_start => dateadd(minute, -40, current_timestamp()), result_limit => 200)) where name like 'SPD_SYNC%' and state <> 'SKIPPED' order by scheduled_time desc limit 12;
+select step, to_varchar(convert_timezone('America/Los_Angeles', at), 'MM-DD HH24:MI:SS') pt, note from SNORKEL_DB.STRATEGY.SPD_RUNLOG order by at desc limit 4;
+select id, kind, decision from SNORKEL_DB.STRATEGY.SPD_DEC;

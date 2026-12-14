@@ -1,0 +1,1 @@
+select error_message from table(SNORKEL_DB.information_schema.task_history(scheduled_time_range_start => dateadd(minute, -40, current_timestamp()), result_limit => 200)) where name = 'SPD_SYNC_MAPPING_TASK' and state='FAILED' order by scheduled_time desc limit 1;

@@ -1,0 +1,34 @@
+{
+ "pulled": "2026-11-24 (pulled by hand)",
+ "source": "mcp",
+ "activated": [
+  {
+   "domain": "Medical",
+   "fine": "Medical Coding and Billing"
+  },
+  {
+   "domain": "Medical",
+   "fine": "Nursing (Charge Nurse / Nurse Leadership)"
+  },
+  {
+   "domain": "Medical",
+   "fine": "Medical Coding (ED / Outpatient)"
+  },
+  {
+   "domain": "Finance",
+   "fine": "Financial Modeling and Valuation / Corporate Strategy"
+  },
+  {
+   "domain": "Medical",
+   "fine": "Medical Coding (Inpatient / HCC Validation and Terminology Mapping)"
+  },
+  {
+   "domain": "Medical",
+   "fine": "Cardiology (Attending Cardiologist / CCU and Echo Lab Director)"
+  },
+  {
+   "domain": "Medical",
+   "fine": "Medical Coding (ED / Multispecialty Pro-Fee and Facility)"
+  }
+ ]
+}

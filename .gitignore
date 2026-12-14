@@ -1,0 +1,14 @@
+# Run output and local caches
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+# Old hand-made copies; git history replaces them from here on
+*.pre_*
+*.fallback_*
+*.live_pre_*
+sql/backup_*/
+sql/_bak*.sql
+run_chain.pre_*
+# Built data (expert-level rows) never goes in the repository
+site/*.json
