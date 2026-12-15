@@ -198,6 +198,7 @@ Set up first: `export CLOUDSDK_PYTHON=$HOME/.local/share/uv/python/cpython-3.11-
 | 12/14 | A newly tagged Sakana row did not show: no work-package link until the next v3 run. | Name match in `SPD_ROW_SETTING_V`. |
 | 12/14 | Gondolin left the upcoming list: v3 changed its kind from `other` to `plan`. | `SPD_UPCOMING_SHOW_V` takes kind `other` or `plan`. |
 | 12/14 | DDL through the Snowflake connector tool failed or could not see grants. | Run DDL with `~/run_sql_file.py` (section 8). |
+| 12/15 | The tracker's nightly chain A failed every night 12/11 to 12/15: the data team renamed `PROJECT_ID` to `PIPELINE_ID` in `BASE.SUBMISSION_LIFECYCLE_LOG`, read by step 05 (Otter's accepted datapoints). Chain B (activation rates, and the scope sync in its step 11) and the tracker unload run only after A succeeds, so they stopped too. Three pipelines Matt mapped by hand on 12/14 (Red Team Pilot x2, analog chip design) reached the crosswalk but not the supply scope. | Fixed `tracker-refresh/05_dp_chain.sql` line 131 (backup `.bak.1215`; that folder is not in git), staged with `stage_sql.sh`. Added the 5 missing scope rows by hand: `sql/_scope_sync_1215.sql`. The morning check does not watch tracker task failures. |
 
 ## 11. Open items and things that look wrong
 
@@ -215,6 +216,8 @@ Set up first: `export CLOUDSDK_PYTHON=$HOME/.local/share/uv/python/cpython-3.11-
 12. Old Forecast 2.0 tables (`F2_RADAR`, `F2_PAGE_STATUS_LIST`) are unread; dropping them needs Matt's yes.
 13. Known data oddities (12/1, may have changed): Terminal Engineering (Google)'s plan was broken; Mojave had a plan with no weekly rows; some new projects have no plan rows.
 14. ~~Crosswalk end dates off by one~~: fixed 12/14. `MS_XWALK_CUTOFF.ACTIVE_TO` is exclusive; `20_numbers.sql` now keeps a pipeline in the week while `active_to > wk0` (was `>=`) and counts weekly work while `created_at < active_to` (was `< active_to + 1 day`), the same rule as the tracker's 04 and 05. Copperhead's 22 closed pipelines keep their 12/6 end date (no work after 12/5); only 076c70d4, 5f88784c, 9ff1d766 count.
+15. **Confirm the 12/16 tracker run:** `TRACKER_CHAIN_A_TASK`, `TRACKER_CHAIN_B_TASK` and `TRACKER_UNLOAD_TASK` should all show SUCCEEDED after 2:15 AM PT 12/16. Chains B and the later part of A had not run since 12/10, so another renamed column could still surface there.
+16. **Active pipelines in neither map (12/15):** `telemanus_openended` (eda0dabb…, 256 experts since 12/8; Telemanus is no longer on the Airtable list, so the mapping job never sees its pipelines), `HC-Leo-Imaging` (8c3fe808…, 30), `Merlot` (f514e8bb…, 39), `Meerkat_Samples` (8b4d8044…, 17), `Koala Samples v2` (38fdaf62…, 10), `Cedar Samples` (1d33810b…), and two drafts the job skips: `[Production]Daedalus_Project_Shadow_Brief_Validation` (16b787b4…), `Mosaic-Task-Check` (740f923e…). Each needs Matt's call. [TML] CritPT (`recJuDlKPAAicVYUd`) has no pipeline on the platform yet; Pawan's note gives none.
 
 ## 12. Change log (reconstructed)
 
