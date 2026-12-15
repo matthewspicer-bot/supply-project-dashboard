@@ -49,7 +49,7 @@ The Airtable token is Google secret `airtable-pat` in project sheets-mcp-503412.
 ### Snowflake (database SNORKEL_DB)
 Platform tables (always `RAW_PUBLIC_V`, never the frozen `RAW_PUBLIC`): `SUBMISSION`, `SUBMISSION_VERSION`, `REVIEW`, `PROJECT`, `PIPELINE`.
 
-Tables owned by the Excel tracker's nightly chain (`TRACKER_CHAIN_A_TASK`, 2:15 AM PT) that this page needs. **Retiring the tracker must keep these:**
+Tables owned by the Excel tracker's nightly chain (`TRACKER_CHAIN_A_TASK`, 2:15 AM PT; SQL in `tracker_chain/` since 12/15) that this page needs. **Retiring the tracker must keep these:**
 - `STRATEGY.MS_PLAN_LONG_T7`, `MS_PLAN_DOMAINS_T7`: ramp plan need by week and domain (tracker step 01). The only plan feed.
 - `STRATEGY.MS_T7_DPSUBS_W`: Shasta's accepted datapoints (tracker step 05).
 - `STRATEGY.MS_PROJ_XWALK` (the crosswalk: pipeline to codename), `SUPPLY_PROJECT_SCOPE`, `MS_XWALK_CUTOFF`. This page both reads and writes the crosswalk and scope (section 4, step 3).
@@ -85,7 +85,7 @@ Snowflake tasks and Cloud Scheduler run on New York time, so they stay fixed in 
 | 1:00 AM | Claude task "codename search" (`trig_01WRVHZsz8HVt7TS47pXNLWL`, 09:00 UTC) | Reads view `SPD_CODE_NEEDED` (projects with no codename), searches Slack, saves suggestions through procedure `SPD_CODE_SUGGEST_SAVE` into `SPD_CODE_SUGGEST_IN`. A project new today gets its suggestion the next night. |
 | 1:30 AM | Cloud Run job `spd-pull` (scheduler `spd-pull-daily`) | `main.pull()`: Airtable list to `spd/in/airtable_projects*.csv`, then `pull_tags()`: forecast tags to `spd/in/row_settings.json`. |
 | 1:45 AM | Snowflake `SPD_MAPPING_TASK` (`sql/10_mapping.sql`) | Loads the Airtable list (fails if under 5, over 200 or older than 26 hours); applies saved approval decisions; finds pipelines for each project (crosswalk, platform project link, data team's map, then an AI match by name); **writes new rows into `MS_PROJ_XWALK` and `SUPPLY_PROJECT_SCOPE`** and takes back only rows it wrote itself (listed in `SPD_XW_WRITES`); builds `SPD_COUNTED` (what counts) and `SPD_TAB_ROWS` (the approvals tab). |
-| 2:15 AM | Excel tracker chain (not this repo) | Refreshes the plan and crosswalk filter tables listed above. |
+| 2:15 AM | Snowflake `TRACKER_CHAIN_A_TASK`, then `TRACKER_CHAIN_B_TASK`, `TRACKER_UNLOAD_TASK` (SQL in `tracker_chain/` since 12/15) | Refreshes the plan, crosswalk filter, Shasta datapoint and scope tables listed above. Which steps the page needs: `README.md` section 4. |
 | 2:40 AM | Snowflake `SPD_NUMBERS_TASK` (`sql/20_numbers.sql`) | Sets the week; saves plan weeks into `SPD_PLAN_HIST`; counts active experts and accepted datapoints for both views; runs the AI domain sorter (`AI_CLASSIFY`) for any project whose plans list two or more domains; reads the forecast into `SPD_V3_FCST`, matches it to projects (`SPD_FCST_MATCH`), picks pods (`SPD_POD_NOW`: forecast pod, then Airtable Project Pod, then `SPD_PODS`, then "Not set"), and lists upcoming other work (`SPD_UPCOMING`). |
 | right after | Snowflake `SPD_UNLOAD_TASK` (`sql/30_unload.sql`) | Empties `spd/out/`, writes 17 CSV files (including `upcoming.csv` from `SPD_UPCOMING_SHOW_V`), then `_done.csv`. |
 | seconds later | Cloud Run service `spd-build-svc` (`job/server.py` then `main.build()`) | Builds the summary, checks it, writes `spd/site/*`. Builds only when `_done.csv` is newer than the last good `status.json` (or `FORCE=1`). On a failed check it writes `status.json` state FAILED and the page keeps the last good run. |
@@ -208,7 +208,7 @@ Set up first: `export CLOUDSDK_PYTHON=$HOME/.local/share/uv/python/cpython-3.11-
 4. **Stale comments in `job/main.py`:** the top note says a Claude task publishes `dashboard.html` (it loads `db_*` files; the page is not republished nightly); `build()` says "Runs every 5 minutes" (it is woken by the bucket); `fcst_run` says Forecast 2.0 `F2_COVERAGE_WEEK`, run by hand (it is v3, hourly on weekdays).
 5. **Names instead of ids** (the standing rule is ids): `SPD_ALLOC_MAP` maps allocation-funnel project names to keys, so any project not in it shows "No allocation record" in the deep-dive; `main.py` checks keys `mosaic` and `blacklodge` by name and has a fixed `ORDER` list; `20_numbers.sql` reads Shasta's datapoints by codename; `SPD_PLAN_ALIAS` and `SPD_FCST_MATCH` match by exact name.
 6. **`SPD_USE_CASE_MAP_COPY` goes stale** until the data team grants `DAAS_STRATEGY_ADMIN` read on `V_PROJECT_USE_CASE_MAP`.
-7. **Tracker retirement:** the plan tables, crosswalk filter and Shasta table come from the Excel tracker's chain. `10_mapping.sql` restates the tracker's count filter (step 04 `MS_XW_F`); if that filter changes, change both.
+7. **Tracker retirement:** the plan tables, crosswalk filter and Shasta table come from the Excel tracker's chain (SQL moved into `tracker_chain/` on 12/15; keep and drop lists in `README.md` section 4). `10_mapping.sql` restates the tracker's count filter (step 04 `MS_XW_F`); if that filter changes, change both.
 8. ~~Non-owner Refresh updates only that person's tab~~: fixed 12/14 (page v51, `dash` write `interact`).
 9. **Morning check** cannot tell a failed build from a failed load.
 10. ~~Task instruction copies may be stale~~: checked 12/15. `tasks/slack_todos_prompt_1204.txt` matches the live Slack task word for word (last edited 12/4); copies of the codename search and morning check tasks added as `tasks/codename_search_prompt.txt` and `tasks/morning_check_prompt.txt`. The nightly data load task is not copied (it holds the password). After editing any task, update its copy here.
@@ -246,6 +246,7 @@ The backup copies are on Matt's laptop only (ignored by git). Diff one against t
 - `gate/main.py`: read-only, password-locked hand-off of built files.
 - `sql/00_seeds.sql` to `sql/40_tasks.sql`: setup, nightly steps and task timing. `sql/spd_row_setting_v.sql`, `sql/upcoming_show_v3.sql`: the two live views. `sql/_*.sql`: one-off checks and fixes, kept for reference.
 - `sql/live_ddl/`: live definitions of Snowflake objects no other file defines (read with GET_DDL, 12/14).
+- `tracker_chain/`: the Excel tracker's Snowflake steps (moved here 12/15; `~/Documents/tracker-refresh` links to these files). Some build tables this page reads; `README.md` section 4 says which. `tracker_chain/stage_sql.sh` uploads them for the three `TRACKER_*` tasks.
 - `_mkproc.py`, `_mkcode.py`, `_mkstatus.py`: one-off scripts that first made the Sync now, codename and status objects; out of date, see `sql/live_ddl/`. `carry.py`: obsolete.
 - `deploy.sh` (section 8), `stage_sql.sh`, `run_chain.sh` (whole chain by hand; may hang at the local Snowflake step), `runsql.py`, `make_gate_secret.sh` (Matt only).
 - `tasks/`: notes and copies of the Claude task instructions. `routine_load_prompt.md`: where the load task lives. `writing_rules_for_tasks.md`: paste into any task that writes text people read.
