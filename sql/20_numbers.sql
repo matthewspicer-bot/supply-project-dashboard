@@ -25,9 +25,9 @@ items as (select h.pkey, h.v, h.lab from hand h join elig e on e.pkey=h.pkey
           union all select e.pkey, object_construct('label', 'None of these', 'description', 'No listed domain fits'), 'None of these' from elig e where not exists (select 1 from hand h where h.pkey=e.pkey and h.lab='None of these'))
 select pkey, array_agg(v) within group (order by iff(lab='None of these', 1, 0), lab) cats from items where pkey <> 'mosaic' group by 1;
 
--- Pods and the upcoming-projects list come from the forecast in Snowflake. 12/13: Forecast 2.0 is retired; read the production AIN Forecast v3 views
--- (COWORK_SCRATCH.AIN_V3_LIVE_DEMAND x AIN_V3_LIVE_PROJECT, scenario 'all supply', the same basis F2_COVERAGE_WEEK held), copied into SPD_V3_FCST below.
--- The v3 views follow the published run, which refreshes hourly on weekdays. Read-only here.
+-- Pods and the upcoming-projects list come from the forecast in Snowflake. 12/13: Forecast 2.0 is retired; read the production AIN Forecast v3 tables
+-- (COWORK_SCRATCH.AIN_V3_LIVE_DEMAND (a view over AIN_V3_LIVE_COVERAGE) x AIN_V3_LIVE_PROJECT, scenario 'all supply', the same basis F2_COVERAGE_WEEK held), copied into SPD_V3_FCST below.
+-- 12/16: since the v3 Snowflake cutover the AIN_V3_LIVE_* objects are tables refilled by every verified release (each holds exactly one run, the one the Outlook serves). Read-only here.
 -- A forecast project belongs to a dashboard project when its v3 project id (the Airtable record id for plans) equals the dashboard project's Airtable
 -- record id, or when its name (or id) equals the dashboard codename, an alternative codename or the Airtable use case name, or when the alias table
 -- SPD_PLAN_ALIAS (FROM_NAME -> CODENAME; copied 12/13 from Forecast 2.0's F2_PLAN_ALIAS) links the two. Exact names only.
@@ -36,7 +36,7 @@ select p.attributes:kind::string kind, p.live_project_id project, p.label line_n
        d.need_hours, d.need_experts, d.run_id, rl.released_at
 from SNORKEL_DB.COWORK_SCRATCH.AIN_V3_LIVE_DEMAND d
 join SNORKEL_DB.COWORK_SCRATCH.AIN_V3_LIVE_PROJECT p on p.project_id = d.project_id and p.run_id = d.run_id
-left join (select run_id, max(released_at) released_at from SNORKEL_DB.COWORK_SCRATCH.AIN_V3_RELEASE group by 1) rl on rl.run_id = d.run_id
+left join (select run_id, max(released_at) released_at from SNORKEL_DB.COWORK_SCRATCH.AIN_V3_LIVE_RUN group by 1) rl on rl.run_id = d.run_id   -- 12/16: AIN_V3_RELEASE is retired; AIN_V3_LIVE_RUN holds the one live release
 where d.scenario = 'all supply';
 create or replace table SNORKEL_DB.STRATEGY.SPD_FCST_MATCH as
 with s as (select kind section, project, max(line_name) name, max(pod) pod, coalesce(sum(need_hours),0) hrs

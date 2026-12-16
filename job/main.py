@@ -74,31 +74,7 @@ def pull():
     for name, head in (("decisions.csv", "id,decision,decided_at\n"), ("codename_suggestions.csv", "rec_id,suggestion,why\n")):   # the Snowflake load needs both files to exist
         if not bkt.blob("spd/in/" + name).exists(): put("spd/in/" + name, head, "text/csv")
     log(f"{len(rows)} projects; {len(every)} of every status")
-    pull_tags()
-
-def pull_tags():
-    """12/13 Matt: Outlook tags are read straight from AIN Forecast v3's PostgreSQL (page_record, collection row_settings).
-    One JSON line per row goes to spd/in/row_settings.json; Snowflake view SPD_ROW_SETTING_V prefers a row here over the
-    tags published with the last v3 run when this one is as new or newer. The login (this service's Google account) can
-    read page_record only. If the read fails, the old file stays and the status file says why."""
-    inst = os.environ.get("AIN_CONTROL_INSTANCE", "sheets-mcp-503412:us-west1:ain-forecast-v3")
-    user = os.environ.get("AIN_TAG_READER", "148208473874-compute@developer")
-    status = dict(read_at=datetime.now(timezone.utc).isoformat(), source="AIN Forecast v3 PostgreSQL page_record (row_settings)")
-    try:
-        import google.auth, google.auth.transport.requests, psycopg
-        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/sqlservice.login"])
-        creds.refresh(google.auth.transport.requests.Request())
-        with psycopg.connect(host="/cloudsql/" + inst, dbname="forecast", user=user, password=creds.token, connect_timeout=20) as db:
-            rows = db.execute("select item_key, value_json, revision, actor, updated_at from page_record where collection = 'row_settings'").fetchall()
-        lines = [json.dumps(dict(row_id=k, data=json.loads(v), revision=r, actor=a, updated_at=u)) for k, v, r, a, u in rows]
-        if not lines: raise RuntimeError("page_record has no row_settings rows; refusing to blank the tags")
-        put("spd/in/row_settings.json", "\n".join(lines) + "\n", "application/json")
-        status.update(state="OK", rows=len(lines))
-        log(f"{len(lines)} Outlook tag settings read from PostgreSQL")
-    except Exception as e:
-        status.update(state="FAILED", error=f"{type(e).__name__}: {e}"[:400])
-        log("WARNING: Outlook tags not refreshed from PostgreSQL: " + status["error"])
-    put("spd/in/row_settings_status.json", json.dumps(status), "application/json")
+    # 12/16: the forecast's Outlook tags are read in Snowflake (SPD_ROW_SETTING_V reads AIN_V3_CTL_PAGE_RECORD); v3 no longer uses PostgreSQL.
 
 # ---------------------------------------------------------------- build
 ORDER = ['kora','suitelife','starfish','mosaic','hcsds','osworld','shasta','asimov','telemanus','cheetah','viper','mojave','termeng','hue','reflection','blacklodge']

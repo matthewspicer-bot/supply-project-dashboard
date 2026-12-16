@@ -42,8 +42,8 @@ The Airtable token is Google secret `airtable-pat` in project sheets-mcp-503412.
 
 ### AIN Forecast v3 (the 12-week demand forecast)
 - Cloud Run service `ain-forecast-v3`, stable address https://ain-forecast-v3-148208473874.us-west1.run.app/ . Code lives in the AIN_Forecast repository, not here.
-- **Tags** people set on its pages are stored in its PostgreSQL database (Cloud SQL instance `sheets-mcp-503412:us-west1:ain-forecast-v3`, database `forecast`, table `page_record`, collection `row_settings`). `main.pull_tags()` reads them with Google sign-in as `148208473874-compute@developer` (SELECT on `page_record` only).
-- **Published runs** reach Snowflake as views in `SNORKEL_DB.COWORK_SCRATCH`: `AIN_V3_LIVE_DEMAND`, `AIN_V3_LIVE_PROJECT`, `AIN_V3_LIVE_WORK_PACKAGE`, `AIN_V3_LIVE_ROW_SETTING`, `AIN_V3_RELEASE`. A new run publishes about every hour on weekdays. The task role `DAAS_STRATEGY_ADMIN` was granted SELECT on these on 12/13.
+- **Tags** people set on its pages are stored in Snowflake since the 12/15 cutover: `SNORKEL_DB.COWORK_SCRATCH.AIN_V3_CTL_PAGE_RECORD` (collection `row_settings`; `item_key` = row id, `value_json`). `SPD_ROW_SETTING_V` reads it live. The old PostgreSQL copy is frozen and no longer read (12/16).
+- **Published runs** reach Snowflake as tables in `SNORKEL_DB.COWORK_SCRATCH`, refilled by every verified release (each holds exactly one run, the one the Outlook serves): `AIN_V3_LIVE_COVERAGE` (with view `AIN_V3_LIVE_DEMAND` over it), `AIN_V3_LIVE_PROJECT`, `AIN_V3_LIVE_WORK_PACKAGE`, `AIN_V3_LIVE_ROW_SETTING`, `AIN_V3_LIVE_RUN` (`run_id`, `released_at`; replaces `AIN_V3_RELEASE`, which is retired and will be dropped). A release verifies about every 15 minutes on weekdays when inputs change.
 - Forecast 2.0 (tables `F2_*`) was retired on 12/13. Nothing in the live SQL reads it. `F2_RADAR` and friends still exist and are unread.
 
 ### Snowflake (database SNORKEL_DB)
@@ -66,7 +66,7 @@ Views: `STRATEGY.SPD_ROW_SETTING_V` (`sql/spd_row_setting_v.sql`) and `STRATEGY.
 |---|---|---|
 | `spd/in/airtable_projects.csv` | `main.pull()` | the dashboard's project list |
 | `spd/in/airtable_projects_all.csv` | `main.pull()` | every project, every status (for the forecast; check whether v3 still reads it) |
-| `spd/in/row_settings.json`, `row_settings_status.json` | `main.pull_tags()` | forecast tags from PostgreSQL, one JSON line per row |
+| `spd/in/row_settings.json`, `row_settings_status.json` | nothing since 12/16 (was `main.pull_tags()`) | old copies of the forecast tags from PostgreSQL; unread |
 | `spd/in/decisions.csv`, `codename_suggestions.csv` | `main.pull()` (empty stubs) | old inputs, kept because the load needs the files |
 | `spd/sql/mapping.sql`, `numbers.sql`, `unload.sql` | `stage_sql.sh` | the copies the Snowflake tasks run |
 | `spd/out/*.csv` | `SPD_UNLOAD_TASK` | build inputs (folder emptied first; a missing file means "no rows") |
@@ -83,7 +83,7 @@ Snowflake tasks and Cloud Scheduler run on New York time, so they stay fixed in 
 | PT (winter) | Step | What it does |
 |---|---|---|
 | 1:00 AM | Claude task "codename search" (`trig_01WRVHZsz8HVt7TS47pXNLWL`, 09:00 UTC) | Reads view `SPD_CODE_NEEDED` (projects with no codename), searches Slack, saves suggestions through procedure `SPD_CODE_SUGGEST_SAVE` into `SPD_CODE_SUGGEST_IN`. A project new today gets its suggestion the next night. |
-| 1:30 AM | Cloud Run job `spd-pull` (scheduler `spd-pull-daily`) | `main.pull()`: Airtable list to `spd/in/airtable_projects*.csv`, then `pull_tags()`: forecast tags to `spd/in/row_settings.json`. |
+| 1:30 AM | Cloud Run job `spd-pull` (scheduler `spd-pull-daily`) | `main.pull()`: Airtable list to `spd/in/airtable_projects*.csv`. (Until 12/16 it also copied forecast tags from PostgreSQL; they are now read in Snowflake.) |
 | 1:45 AM | Snowflake `SPD_MAPPING_TASK` (`sql/10_mapping.sql`) | Loads the Airtable list (fails if under 5, over 200 or older than 26 hours); applies saved approval decisions; finds pipelines for each project (crosswalk, platform project link, data team's map, then an AI match by name); **writes new rows into `MS_PROJ_XWALK` and `SUPPLY_PROJECT_SCOPE`** and takes back only rows it wrote itself (listed in `SPD_XW_WRITES`); builds `SPD_COUNTED` (what counts) and `SPD_TAB_ROWS` (the approvals tab). |
 | 2:15 AM | Snowflake `TRACKER_CHAIN_A_TASK`, then `TRACKER_CHAIN_B_TASK`, `TRACKER_UNLOAD_TASK` (SQL in `tracker_chain/` since 12/15) | Refreshes the plan, crosswalk filter, Shasta datapoint and scope tables listed above. Which steps the page needs: `README.md` section 4. |
 | 2:40 AM | Snowflake `SPD_NUMBERS_TASK` (`sql/20_numbers.sql`) | Sets the week; saves plan weeks into `SPD_PLAN_HIST`; counts active experts and accepted datapoints for both views; runs the AI domain sorter (`AI_CLASSIFY`) for any project whose plans list two or more domains; reads the forecast into `SPD_V3_FCST`, matches it to projects (`SPD_FCST_MATCH`), picks pods (`SPD_POD_NOW`: forecast pod, then Airtable Project Pod, then `SPD_PODS`, then "Not set"), and lists upcoming other work (`SPD_UPCOMING`). |
@@ -138,9 +138,9 @@ To load a run by hand: read `dash/current` first (the run may already be loaded)
 ## 7. Tags, notes and issues: who owns what
 
 - **Upcoming projects list** ("Potential Upcoming Projects"): people tag rows on the AIN Forecast v3 site; anyone @snorkel.ai can tag. Claude never sets these tags. The tag rule rows in `SPD_UPCOMING_TAG_RULE` say which tag puts a row on the list and under which heading ("Waiting for contract signature", "Active conversations").
-  - `SPD_ROW_SETTING_V` full-outer-joins the PostgreSQL tags (from `spd/in/row_settings.json`) with `AIN_V3_LIVE_ROW_SETTING` (the tags published with the last v3 run). The PostgreSQL row wins when its date is the same or newer. A row tagged since the last v3 run has no work-package link yet, so the view matches it by name: slug(work package label) = row id, or slug(row name) (12/14, the Sakana case).
+  - `SPD_ROW_SETTING_V` full-outer-joins the forecast's live tags (`AIN_V3_CTL_PAGE_RECORD`) with `AIN_V3_LIVE_ROW_SETTING` (the tags published with the last v3 run). The control-table row wins when its date is the same or newer. A row tagged since the last v3 run has no work-package link yet, so the view matches it by name: slug(work package label) = row id, or slug(row name) (12/14, the Sakana case).
   - `SPD_UPCOMING_SHOW_V` turns tagged rows into list rows: other work (forecast kind `other` or `plan`) and sales deals (kind `deal`, hours from the v3 "all win" scenario, sized as if signed). Rows that are already dashboard projects are left out. The name shown is the row's name on the forecast page.
-  - Tag changes reach the dashboard only at the next Airtable pull (1:30 AM) or a Refresh.
+  - Tag changes reach the dashboard at the next numbers run (2:40 AM) or a Refresh, with no Airtable pull needed.
 - **Notes (TLDR and next steps) and issue notes:** typed by people on this page. Saves happen only after typing; a 5-second lock, a re-read, and on a clash nothing is written and the person picks Combine both / Keep mine / Keep theirs. Every save logs before and after. Length limits never cut text silently.
 - **Machine writes:** the Slack task may only add lines and issues, and may mark its own untouched issues resolved. The load task writes only `dash/*`. No job or agent may change or delete text a person typed.
 - **Notes when a project changes key:** the Slack task copies a note to a new key that has none when exactly one old key shares a name with it. A re-key with no shared name (example 12/3: `termeng` to the O64 record) must be copied by hand, with a history entry. Old notes are never deleted.
@@ -251,3 +251,7 @@ The backup copies are on Matt's laptop only (ignored by git). Diff one against t
 - `deploy.sh` (section 8), `stage_sql.sh`, `run_chain.sh` (whole chain by hand; may hang at the local Snowflake step), `runsql.py`, `make_gate_secret.sh` (Matt only).
 - `tasks/`: notes and copies of the Claude task instructions. `routine_load_prompt.md`: where the load task lives. `writing_rules_for_tasks.md`: paste into any task that writes text people read.
 - `site/dashboard.html`: the page as last published.
+
+## 12/16 change log: sync with the AIN Forecast Snowflake cutover
+- Forecast moved off Google Cloud (12/15, AIN_Forecast PRs 13 and 20). `AIN_V3_RELEASE` is retired: `sql/20_numbers.sql` reads `released_at` from `AIN_V3_LIVE_RUN`. `AIN_V3_LIVE_*` are tables now; columns the dashboard reads are unchanged (checked against Snowflake 12/16: 2,592 demand rows, one run).
+- Tags: `sql/spd_row_setting_v.sql` reads `AIN_V3_CTL_PAGE_RECORD` instead of the frozen PostgreSQL copy; `pull_tags()` removed from `job/main.py`. Follow-up (needs Matt): redeploy `spd-pull`/`spd-build-svc` with `./deploy.sh`, re-run the two SQL files in Snowflake, then drop the Cloud SQL attachment and `psycopg` from `deploy.sh` and `job/requirements.txt`.
