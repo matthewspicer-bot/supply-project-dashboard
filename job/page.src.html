@@ -152,7 +152,7 @@ tr.dnote.tl td{color:var(--fg)}
         <b id="stamp-t">–</b>
         <div class="st"><span class="dot" id="stamp-dot"></span><span id="stamp-m">Loading…</span></div>
         <div class="st" id="stamp-f" hidden></div>
-        <div class="st"><button class="btn small" id="refresh-btn" type="button" hidden>Refresh all data</button><span id="refresh-m" aria-live="polite"></span></div>
+        
       </div>
       <div>__LOGOS__</div>
     </div>
@@ -298,7 +298,7 @@ function start(D, DB){
     if (hrs > 30 || fallback) {
       st.classList.add('stale'); dot.className = 'dot warn';
       msg.textContent = fallback ? 'Showing the copy saved in the page; the latest data did not load.' : 'Older than a day: the nightly refresh may have failed.';
-    } else { dot.className = 'dot ok'; msg.textContent = 'Refreshes every night, and when someone presses Refresh all data.'; }
+    } else { dot.className = 'dot ok'; msg.textContent = 'Refreshes every night.'; }
   })();
 
   /* ---------- tabs ---------- */
@@ -814,63 +814,5 @@ function unpack(b64){
     });
   }).catch(() => go(INLINE, null));
 })();
-
-/* ---------- Refresh all data (12/13) ----------
-   Pulls the Airtable project list, reruns the Snowflake steps (forecast numbers and Outlook tags from AIN Forecast v3), rebuilds the page,
-   then loads the new build at once through the viewer's Snowflake connector instead of waiting for the nightly load. */
-(function(){
-  const btn = document.getElementById('refresh-btn'), msg = document.getElementById('refresh-m');
-  if (!btn || !(window.claude && window.claude.use)) return;
-  let mcp = null, db = null, owner = false;
-  window.claude.use('mcp').then(m => { mcp = m || null; btn.hidden = !mcp; }).catch(() => {});
-  window.claude.use('db').then(d => { db = d || null; }).catch(() => {});
-  // 12/14 (Matt): a Refresh by anyone who can write the page's shared data updates the page for everyone, not just the owner.
-  // The files come from the build service through SPD_SITE_FILE and passed its checks, so they are the same files the nightly load writes.
-  window.claude.use('user').then(u => u && u.can ? u.can('data.write') : (u && u.isOwner ? u.isOwner() : false)).then(o => { owner = o !== false; }).catch(() => {});
-  const say = t => { msg.textContent = t; };
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  function sql(q){
-    return mcp.callTool('Snowflake', 'sql_exec', { sql: q }).then(r => {
-      let p = r && r.payload;
-      if (!p && r && r.content && r.content[0] && r.content[0].text) { try { p = JSON.parse(r.content[0].text); } catch(e){} }
-      const v = p && p.result_set && p.result_set.data && p.result_set.data[0] ? p.result_set.data[0][0] : null;
-      if (typeof v !== 'string') return v;
-      try { return JSON.parse(v); } catch (e) { return v; }   // 12/14: the refresh request answers with the plain word "queued"
-    });
-  }
-  const file = n => sql("call SNORKEL_DB.STRATEGY.SPD_SITE_FILE('" + n + "')");
-  btn.addEventListener('click', async () => {
-    btn.disabled = true; const t0 = Date.now();
-    try {
-      const before = await file('status.json'); const old = before && before.run;
-      await sql('call SNORKEL_DB.STRATEGY.SPD_REFRESH_REQUEST()');
-      let st = null;
-      while (Date.now() - t0 < 15 * 60000) {
-        say('Rebuilding: Airtable list, Snowflake steps, then the page. ' + Math.round((Date.now() - t0) / 60000) + ' of about 8 minutes.');
-        await wait(20000);
-        st = await file('status.json');
-        if (st && (st.state === 'FAILED' || (st.run && st.run !== old))) break;
-      }
-      if (!st || st.state !== 'OK' || st.run === old) throw new Error(st && st.state === 'FAILED' ? 'the page build stopped (' + (st.detail || 'no detail') + ')' : 'the rebuild did not finish in 15 minutes');
-      say('Loading the new data…');
-      const cur = await file('db_current.json'), main = await file('db_main.json'), ecs = [];
-      for (let i = 0; i < (cur.ecs_parts || 0); i++) ecs.push(await file('db_ecs' + i + '.json'));
-      let shared = false;
-      if (owner && db) {
-        try {
-          for (let i = 0; i < ecs.length; i++) await db.doc('dash/ecs' + i + '_' + cur.run).set(ecs[i]);
-          await db.doc('dash/main_' + cur.run).set(main);
-          await db.doc('dash/current').set(cur);
-          shared = true;
-        } catch (e) { shared = false; }   // no write access after all: keep the new run in this tab only
-      }
-      if (!shared) { try { sessionStorage.setItem('spd-fresh', JSON.stringify({ cur: cur, main: main.gz, ecs: ecs.map(e => e.gz) })); } catch (e) {} }
-      say(shared ? 'New data is ready for everyone. ' : 'New data is ready in this tab (you cannot update the page for others). ');
-      const a = document.createElement('a'); a.href = ''; a.textContent = 'Show it'; a.style.fontWeight = '600'; msg.appendChild(a);
-    } catch (err) {
-      say('Could not refresh: ' + ((err && (err.message || err.code)) || 'unknown error') + '. The page still shows the earlier data.');
-      btn.disabled = false;
-    }
-  });
-})();
+/* 12/16 (Matt): the Refresh all data button was removed. The page refreshes with the nightly load; the approvals tab keeps Sync now. */
 </script>
