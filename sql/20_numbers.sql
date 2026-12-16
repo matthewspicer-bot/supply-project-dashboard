@@ -131,11 +131,19 @@ select distinct 'shasta', w.submission_id from SNORKEL_DB.STRATEGY.MS_T7_DPSUBS_
 -- Domain classifier: only submissions that have no label yet go to the AI.
 create or replace table SNORKEL_DB.STRATEGY.MS_PD_AI_IN as
 with scope as (select * from (select pkey, submission_id from (select pkey, submission_id from SNORKEL_DB.STRATEGY.MS_PD_COHORT union select pkey, submission_id from SNORKEL_DB.STRATEGY.MS_PD_DP union select pkey, submission_id from SNORKEL_DB.STRATEGY.MS_PD_COHORT_T7 union select pkey, submission_id from SNORKEL_DB.STRATEGY.MS_PD_DP_T7) u where pkey in (select pkey from SNORKEL_DB.STRATEGY.MS_PD_CATS)) z where not exists (select 1 from SNORKEL_DB.STRATEGY.MS_PD_LAB l where l.submission_id=z.submission_id)),
-v as (select s.pkey, s.submission_id, sv.data from scope s join SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION_VERSION sv on sv.submission_id=s.submission_id where not coalesce(sv._fivetran_deleted,false)
-  qualify row_number() over (partition by s.submission_id order by iff(sv.version_source_enum='SUBMISSION',0,1), sv.created_at desc)=1),
-leaves as (select v.submission_id, f.path, f.value::string val from v, lateral flatten(input=>v.data, recursive=>true) f
+-- 12/16: read every version of the submission (SUBMISSION, EVALUATION, REVIEW), newest value per field, and put the file name and the
+-- review report / quality-check text first, with automated lint last. Before this, only one SUBMISSION version was read, and for Gerbil it
+-- held only rubric lint and static checks, so 70% of Gerbil submissions came back "None of these".
+v as (select s.pkey, s.submission_id, sv.created_at, sv.data from scope s join SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION_VERSION sv on sv.submission_id=s.submission_id where not coalesce(sv._fivetran_deleted,false)),
+leaves0 as (select v.submission_id, v.created_at, f.path, f.value::string val from v, lateral flatten(input=>v.data, recursive=>true) f
   where typeof(f.value)='VARCHAR' and length(f.value::string)>=12 and not regexp_like(f.value::string,'^[0-9a-f]{8}-[0-9a-f]{4}-.*') and f.value::string not ilike 'http%' and f.path not ilike '%feedback%' and f.path not ilike '%sharpen_text%'),
-txt as (select submission_id, left(listagg(regexp_replace(path,'[0-9a-f]{8}-[0-9a-f-]{27}','')||': '||left(val,400), '\n') within group (order by path), 6000) content from leaves group by 1),
+leaves as (select submission_id, path, val from leaves0 qualify row_number() over (partition by submission_id, path order by created_at desc)=1),
+ranked as (select submission_id, path, regexp_replace(path,'[0-9a-f]{8}-[0-9a-f-]{27}','') p2,
+  case when path ilike '%.filename' and path not ilike '%metadata%' then 0
+       when val like '%REVIEW REPORT%' or val like '## Quality Check Results%' then 1
+       when val like 'Rubric check:%' or val like 'Reward-hack flags%' or val like 'Min-steps gate%' or val like '%GRADER ROBUSTNESS%' or path ilike '%static_checks%' or path ilike '%.notes.%' or path ilike '%.metadata.%' then 3 else 2 end pr,
+  case when val like '%REVIEW REPORT%' or val like '## Quality Check Results%' then left(regexp_replace(val,'[=\\-]{5,}',''),1500) else left(val,400) end v2 from leaves),
+txt as (select submission_id, left(listagg(p2||': '||v2, '\n') within group (order by pr, path), 6000) content from ranked group by 1),
 tags as (select sb.submission_id, listagg(distinct tt.tag, ', ') tags from scope s join SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION sb on sb.submission_id=s.submission_id join SNORKEL_DB.RAW_PUBLIC_V.TASK_TAG tt on tt.task_id=sb.input_task_id and tt.tag_type_enum='REQUIRED' and not coalesce(tt._fivetran_deleted,false) group by 1)
 select s.pkey, s.submission_id, 'Work queue: '||coalesce(p.name,'')||'\nTask tags: '||coalesce(tags.tags,'none')||'\nContent:\n'||coalesce(txt.content,'') txt
 from scope s join SNORKEL_DB.RAW_PUBLIC_V.SUBMISSION sb on sb.submission_id=s.submission_id left join SNORKEL_DB.RAW_PUBLIC_V.PIPELINE p on p.pipeline_id=sb.pipeline_id left join txt on txt.submission_id=s.submission_id left join tags on tags.submission_id=s.submission_id;
