@@ -1,9 +1,9 @@
 create or replace view SNORKEL_DB.STRATEGY.SPD_ROW_SETTING_V copy grants
-comment = 'Outlook row settings for the Supply Project Dashboard. 12/13 Matt: tags are read from AIN Forecast v3 PostgreSQL (page_record row_settings, copied to spd/in/row_settings.json at each pull and each Refresh). A row there wins over the copy published with the last v3 run when its date is the same or newer. Work packages come from the v3 run; for a row tagged since, from the v3 work package whose name matches the row id or row name (12/14), else the row id itself.'
+comment = 'Outlook row settings for the Supply Project Dashboard. 12/13 Matt: tags are read live from AIN Forecast v3's control table AIN_V3_CTL_PAGE_RECORD (collection row_settings) in Snowflake. 12/16: v3 moved off PostgreSQL (frozen 12/15), so the old copy in spd/in/row_settings.json is no longer read. A row there wins over the copy published with the last v3 run when its date is the same or newer. Work packages come from the v3 run; for a row tagged since, from the v3 work package whose name matches the row id or row name (12/14), else the row id itself.'
 as
 with pg as (
-  select $1:row_id::string row_id, $1:data data, coalesce($1:data:at::string, '') pg_at
-  from @SNORKEL_DB.STRATEGY.GSHEET_MIRROR_STAGE/spd/in/row_settings.json (file_format => 'SNORKEL_DB.STRATEGY.SPD_JSON_FF')),
+  select item_key row_id, try_parse_json(value_json) data, coalesce(try_parse_json(value_json):at::string, '') pg_at
+  from SNORKEL_DB.COWORK_SCRATCH.AIN_V3_CTL_PAGE_RECORD where collection = 'row_settings'),
 pub as (select row_id, work_package_ids, tags, setting, coalesce(updated_at::string, setting:at::string, '') pub_at
         from SNORKEL_DB.COWORK_SCRATCH.AIN_V3_LIVE_ROW_SETTING),
 nm as (select trim(regexp_replace(lower(label), '[^a-z0-9]+', '-'), '-') sid, array_agg(distinct work_package_id) ids
@@ -21,7 +21,7 @@ select row_id,
            pub_tags) tags,
        iff(use_pg, data, setting) setting,
        iff(use_pg, pg_at, pub_at) updated_at,
-       iff(use_pg, 'AIN Forecast v3 PostgreSQL page_record', 'AIN Forecast v3 published run') tag_source
+       iff(use_pg, 'AIN Forecast v3 control table page_record', 'AIN Forecast v3 published run') tag_source
 from jn;
 select tag_source, count(*) n, count_if(array_size(tags) > 0) tagged from SNORKEL_DB.STRATEGY.SPD_ROW_SETTING_V group by 1;
 select count(*) differs from SNORKEL_DB.STRATEGY.SPD_ROW_SETTING_V v join SNORKEL_DB.COWORK_SCRATCH.AIN_V3_LIVE_ROW_SETTING p using (row_id) where array_to_string(array_sort(v.tags), '|') <> array_to_string(array_sort(p.tags), '|');
