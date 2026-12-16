@@ -46,6 +46,7 @@ header .right{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .tabs button:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, tr.prow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .panel{display:flex;flex-direction:column;gap:14px}
+.panel[hidden]{display:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px}
 tr.grp td{background:var(--head);padding-top:10px;padding-bottom:6px}
 .card.pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -657,7 +658,8 @@ function start(D, DB){
     a.forEach((v,i) => { s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === nAct - 1 ? 4 : 2.5) + '" fill="var(--s1)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + '</title></circle>'; });
     $('trend').innerHTML = s;
     $('leg-m').textContent = MLAB[METRIC]; $('leg-p').hidden = !showPlan;
-    $('trendnote').textContent = (METRIC === 'active' ? 'Experts who submitted their own work that week. This line covers the whole project and does not follow the week, domain or source filters. '
+    const fOn = ['f-week','f-dom','f-src'].some(id => $(id).value);
+    $('trendnote').textContent = (METRIC === 'active' ? (fOn ? 'Filters are on, but this line still shows the whole project: weekly active counts are not stored by expert, so it cannot follow them. Switch to Allocated or Assigned a Platform role to see the filtered experts. ' : '') + 'Experts who submitted their own work that week. This line covers the whole project and does not follow the week, domain or source filters. '
       : METRIC === 'alloc' ? 'Experts by the week of their first allocation; follows the filters above. ' : 'Experts by the week they were first assigned a Platform role on the project; follows the filters above. ')
       + 'Weeks start on Monday. Weeks after the reporting week show the plan only' + (lastPlan ? ', through the plan\'s last week (' + wkLabel(lastPlan) + ').' : '.') + (showPlan && !plan.some(v => v != null) ? ' This project has no plan rows in these weeks.' : '');
   }
