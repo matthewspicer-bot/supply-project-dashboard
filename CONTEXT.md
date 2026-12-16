@@ -96,7 +96,9 @@ Snowflake tasks and Cloud Scheduler run on New York time, so they stay fixed in 
 
 Checks in `main.build()` that stop a bad build: fewer than 5 projects; zero active experts in total; active experts moving by more than half for the same week (only projects on both the old and new list are compared, since 12/13); a placeholder left in the page; page size changing by more than half; a value that is not valid JSON (NaN); a packed summary over 240,000 characters. Projects that left the Airtable list since the last run are a warning, not a failure.
 
-## 5. The Refresh button (on demand)
+## 5. The Refresh button (on demand): REMOVED 12/16
+
+Matt removed the "Refresh all data" button from the page on 12/16 (page code only; the Snowflake chain below still exists and "Sync now" on the approvals tab still uses it). The page now updates with the 3:15 AM load. The steps below describe how the button worked.
 
 "Refresh all data" (owner and anyone with the Snowflake connector) runs the whole chain and loads the result. Path, built 12/13:
 
