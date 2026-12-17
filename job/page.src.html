@@ -643,10 +643,11 @@ function start(D, DB){
     else { const c = METRIC === 'alloc' ? 0 : 3; rs.forEach(r => { const i = idx[r[c]]; if (i != null && i < nAct) a[i]++; }); }
     const plan = weeks.map(w => (p.planwk && p.planwk[w] != null) ? p.planwk[w] : null);
     const max = Math.max(1, ...a, ...(showPlan ? plan.filter(v => v != null) : [])), W = 900, H = 260, L = 48, R = 14, T = 12, B = 30;
-    const step = Math.pow(10, Math.floor(Math.log10(max))), nice = Math.ceil(max / step) * step || 1;
+    // 12/17 (Matt): whole-number ticks only. The old four equal steps gave 0, 0, 1, 1, 1 on a small scale (max 1). Pick a step of 1, 2 or 5 times a power of ten so that there are at most 5 intervals.
+    const mag = Math.pow(10, Math.floor(Math.log10(max / 5))), step = [1, 2, 5, 10].map(m => m * mag).find(st => st >= 1 && max / st <= 5) || Math.ceil(max / 5), nice = Math.ceil(max / step) * step || 1, nTick = Math.round(nice / step);
     const x = i => L + i * (W - L - R) / (weeks.length - 1), y = v => T + (H - T - B) * (1 - v / nice);
     let s = '';
-    for (let g = 0; g <= 4; g++){ const v = nice * g / 4; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>'; }
+    for (let g = 0; g <= nTick; g++){ const v = step * g; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--line)" stroke-width="1"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(v) + '</text>'; }
     weeks.forEach((w,i) => { if ((weeks.length - 1 - i) % every === 0) s += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle">' + wkLabel(w) + '</text>'; });
     if (showPlan){
       let seg = [];
