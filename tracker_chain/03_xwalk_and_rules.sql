@@ -1412,6 +1412,15 @@ FROM (SELECT 'HC-Leo' CODENAME, '8c3fe808-46e3-467f-8744-041b5a1775d3' PIPELINE_
 JOIN SNORKEL_DB.RAW_PUBLIC_V.PIPELINE p ON p.PIPELINE_ID = v.PIPELINE_ID
 WHERE NOT EXISTS (SELECT 1 FROM MS_PROJ_XWALK x WHERE x.PROJECT_ID = p.PIPELINE_ID);
 
+-- ---------------------------------------------------------------------------- step 3y17
+-- 2026-12-17, Matt: pipeline 38fdaf62 (Koala Samples v2) belongs to [TML] CritPT (recJuDlKPAAicVYUd, codename
+-- "TML CritPT"). By pipeline id only.
+INSERT INTO MS_PROJ_XWALK (CODENAME, PROJECT_ID, NAME)
+SELECT 'TML CritPT', p.PIPELINE_ID, p.NAME
+FROM SNORKEL_DB.RAW_PUBLIC_V.PIPELINE p
+WHERE p.PIPELINE_ID = '38fdaf62-3eff-4e6d-b658-c2e4ee8e5012'
+  AND NOT EXISTS (SELECT 1 FROM MS_PROJ_XWALK x WHERE x.PROJECT_ID = p.PIPELINE_ID);
+
 -- ---------------------------------------------------------------------------- step 3z
 -- ⭐ 2026-09-23: RE-TEST THE AUTO-ADMISSION FLAGS AFTER THIS FILE HAS RUN. MS_RAMP_XW_AUTO is built
 -- in 01, BEFORE this file adds pipelines and rules, so a project classified here (Lupine, 09-23)
