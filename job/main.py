@@ -197,7 +197,7 @@ def build():
     weekly = {}
     for r in weeklyd.itertuples(): weekly.setdefault(r.PKEY, {})[r.WK] = int(float(r.ACTIVE))
     if mos_week is not None:   # trend line uses the same Airtable count, not the platform test pipeline
-        wks = set(weekly.get('mosaic', {})) | {w for w in mos_week if w <= str(WK)}
+        wks = set(weekly.get('mosaic', {})) | {w for w in mos_week if w <= str((datetime.fromisoformat(str(WK)) + timedelta(days=7)).date())}   # 12/17: through the current week (week to date)
         weekly['mosaic'] = {wk: sum((mos_week.get(wk) or {}).values()) for wk in sorted(wks)}   # includes experts in Activation domain unmapped
     E = {}
     for r in ec.itertuples():
