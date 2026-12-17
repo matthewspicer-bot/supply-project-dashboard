@@ -169,14 +169,12 @@ MOSAIC_TRACKER = "Whole Company Simulations"
 # Hollie's broad domain + fine-domain keywords -> the ramp plan's domain (Project-Domain Detail col E).
 # First match wins, so the narrow rules sit above the catch-alls.
 MOSAIC_RULES = [
-    ("Medical", r"cod(ing|er)|billing|health information|prior auth", "Healthcare Medical Billing and Coding"),
-    ("Medical", r"nurse practitioner", "Healthcare Physician/NP"),
-    ("Medical", r"nurs|\brn\b|cno", "Healthcare Registered Nurse"),
-    ("Medical", r"administrat|patient access|business office", "Healthcare Administration"),
-    ("Medical", r".", "Healthcare Physician/NP"),
-    ("Finance", r"private equity|\bpe\b|valuation|investment|financial model", "Private Equity Finance"),
-    ("Finance", r".", "Financial Examiner"),
-    ("Other", r".", "RevOps"),
+    # 12/17 (Matt): the labels follow the current ramp plan (Medical Specialties, Finance, Law). Hollie's base lists
+    # Medical, Finance and Legal. The old seven-domain rules (nurse, billing, PE, RevOps) no longer match the plan.
+    ("Medical", r"", "Medical Specialties"),
+    ("Finance", r"", "Finance"),
+    ("Legal", r"", "Law"),
+    ("Law", r"", "Law"),
 ]
 
 
