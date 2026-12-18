@@ -51,6 +51,19 @@ def airtable(pat):
 def sel(v): return v.get("name") if isinstance(v, dict) else v
 # 11/30 Nina + Matt: samples = Enquiry Purpose (lookup from the Ramp Plan Intake) "Samples: Request supply"; SOT view viwmnGA1GgYDMfSpQ. Stored in the old "phase" column.
 def purpose(v): return " / ".join(str(sel(x)) for x in v if x) if isinstance(v, list) else (sel(v) or "")
+SUPPLY_FIELD = "Supply Status (for artifact override)"   # 12/18 Nina: Airtable single select Green / Yellow / Red; overrides the status color on the page
+def supply_override(pat):
+    """{airtable record id: 'Green'|'Yellow'|'Red'} for records where the override field is set. Read live by field name; any failure leaves the column blank."""
+    out, offset = {}, None
+    while True:
+        q = [("pageSize", "100"), ("fields[]", SUPPLY_FIELD)] + ([("offset", offset)] if offset else [])
+        req = urllib.request.Request(f"https://api.airtable.com/v0/{SUPPLY_BASE}/{PROJECTS_TBL}?{urllib.parse.urlencode(q)}", headers={"Authorization": f"Bearer {pat}"})
+        with urllib.request.urlopen(req, timeout=60) as r: d = json.load(r)
+        for r_ in d.get("records", []):
+            v = sel(r_.get("fields", {}).get(SUPPLY_FIELD))
+            if v in ("Green", "Yellow", "Red"): out[r_["id"]] = v
+        offset = d.get("offset")
+        if not offset: return out
 def pull():
     recs = airtable(secret("airtable-pat").strip()); now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S +00:00"); rows = []; every = []
     for r in recs:
@@ -113,6 +126,9 @@ def build():
     TOT = {r.PKEY: (int(float(r.ACTIVE)), int(float(r.DPS))) for r in tot.itertuples()}
     TOT7 = {r.PKEY: (int(float(r.ACTIVE_T7)), int(float(r.DPS_T7))) for r in tot.itertuples()}
     pa = {(r.PKEY, r.NAME, r.B): int(float(r.N)) for r in pipeact.itertuples()}
+    SUPPLY = {}
+    try: SUPPLY = supply_override(secret("airtable-pat").strip())
+    except Exception as e: log(f"! Supply status override unavailable: {e}")
     mos_counts = mos_note = None
     try:
         os.environ["AIRTABLE_PAT"] = secret("airtable-pat").strip(); os.environ["TRACKER_OUT"] = "/tmp"
@@ -135,6 +151,7 @@ def build():
         phases = [nz(x) for x in g.PHASE]; status = g.STATUS.iloc[0]
         ptype = status   # the page makes one section per Airtable status (12/1: Early Onboarding added); 11/30: samples are a tag, not their own section
         samples = any((p or '').startswith('Samples') for p in phases)
+        supply = next((SUPPLY[x] for x in g.REC_ID if x in SUPPLY), None)   # first record with an override wins
         owner = ' / '.join(dict.fromkeys(x for x in (nz(o) for o in g.OWNER) if x)) or None
         cur = [r.PLAN_DOMAIN for r in pdoms[pdoms.CODENAME == t].itertuples()]
         ever = sorted(set(pdall[pdall.CODENAME == t].PLAN_DOMAIN))
@@ -193,7 +210,7 @@ def build():
         pl_ = [dict(n=r.NAME, s=r.SRCS, inc=truthy(r.INCLUDED), why=nz(r.WHY), a=pa.get((k, r.NAME, 'wk'), 0)) for r in pipes[pipes.PKEY == k].itertuples()]
         t7v['pipes'] = [dict(x, a=pa.get((k, x['n'], 't7'), 0)) for x in pl_]
         P.append(dict(key=k, use=list(g.USE_CASE), status=status, codes=codes, active=active, dps=dps, need=tn, dpneed=tdp, has_plan=has_plan, doms=doms, method=method, pipes=pl_,
-                      off=(k == 'mosaic'), t7=t7v, planwk=pwk, owner=owner, pod=nz(g.POD.iloc[0]) or 'Not set', type=ptype, samples=samples, first_seen=(nz(g.FIRST_SEEN.iloc[0]) if 'FIRST_SEEN' in g.columns else None)))
+                      off=(k == 'mosaic'), t7=t7v, planwk=pwk, owner=owner, supply=supply, pod=nz(g.POD.iloc[0]) or 'Not set', type=ptype, samples=samples, first_seen=(nz(g.FIRST_SEEN.iloc[0]) if 'FIRST_SEEN' in g.columns else None)))
     weekly = {}
     for r in weeklyd.itertuples(): weekly.setdefault(r.PKEY, {})[r.WK] = int(float(r.ACTIVE))
     if mos_week is not None:   # trend line uses the same Airtable count, not the platform test pipeline

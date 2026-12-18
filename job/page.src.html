@@ -167,11 +167,11 @@ tr.dnote.tl td{color:var(--fg)}
 
   <section class="panel" id="p-summary">
     <div class="filters"><div class="seg" id="basis" role="group" aria-label="Time window"><button data-b="wk" aria-pressed="true">Last reporting week</button><button data-b="t7" aria-pressed="false">Trailing 7 days</button></div><div class="seg" id="groupby" role="group" aria-label="Group projects by"><button data-g="type" aria-pressed="true">Group by project type</button><button data-g="pod" aria-pressed="false">Group by pod</button></div><div class="seg" id="sampf" role="group" aria-label="Samples projects"><button data-s="all" aria-pressed="true">All projects</button><button data-s="only" aria-pressed="false">Samples only</button><button data-s="hide" aria-pressed="false">Hide samples</button></div></div>
-    <p class="small muted">Projects marked Actively Allocating, Steady State or Early Onboarding in Airtable, largest plan first. Click a row for the TLDR, next steps and progress by domain. Index to plan: <span class="pill g">90%+</span> <span class="pill y">70 to 89%</span> <span class="pill r">under 70%</span> <span class="pill n">no plan</span></p>
+    <p class="small muted">Projects marked Actively Allocating, Steady State or Early Onboarding in Airtable, largest plan first. Click a row for the TLDR, next steps and progress by domain. Supply status comes from the Airtable field "Supply Status (for artifact override)"; when it says Yellow or Green and the index to plan would show red, the index shows a grey N/A instead. Index to plan: <span class="pill g">90%+</span> <span class="pill y">70 to 89%</span> <span class="pill r">under 70%</span> <span class="pill n">no plan</span> <span class="pill n">N/A</span></p>
     <p class="small muted" id="fckey" hidden><span class="fcflag">Clarification needed</span> The 12-week forecast treats this project differently from this page. Hover over the tag for the note, or open the row to read it in the TLDR.</p>
     <div class="card scroll sumwrap">
       <table id="sumtable">
-        <thead><tr><th>Code name</th><th>Use case (Airtable)</th><th>Pod</th><th>AIN owner</th><th>Samples</th><th class="num">Active experts</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Accepted datapoints</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Forecast</th></tr></thead>
+        <thead><tr><th>Code name</th><th>Use case (Airtable)</th><th>Pod</th><th>AIN owner</th><th>Supply status</th><th>Samples</th><th class="num">Active experts</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Accepted datapoints</th><th class="num">Plan</th><th class="num">Index</th><th class="num">Forecast</th></tr></thead>
         <tbody id="sumbody"></tbody>
       </table>
     </div>
@@ -479,8 +479,15 @@ function start(D, DB){
   }
   const tip = (inner, text, cls) => '<span class="tip ' + (cls||'') + '" tabindex="0" data-tip="' + esc(text) + '">' + inner + '</span>';
   function nextPlan(p){ const base = BASIS === 't7' && D.t7 ? D.t7.plan_wk : D.week; const w = Object.keys(p.planwk||{}).filter(k => k > base && p.planwk[k] > 0).sort()[0]; /* 12/10: the trailing-7-day view's plan week is the current week */ return w ? { w: w, q: p.planwk[w] } : null; }
+  // 12/18 Nina + Matt: the Airtable field "Supply Status (for artifact override)" sets each project's status color. When the index would
+  // show red but the override says Yellow or Green, show a grey N/A instead. No override, or Red, leaves the index as it is.
+  const SUP_CLS = { Green: 'g', Yellow: 'y', Red: 'r' };
+  function supPill(p){ return SUP_CLS[p.supply] ? '<span class="pill ' + SUP_CLS[p.supply] + '">' + p.supply + '</span>' : '<span class="muted">–</span>'; }
   function pillP(p, actual, plan){
-    if (p.has_plan) return pill(actual, plan, true);
+    if (p.has_plan) {
+      if ((p.supply === 'Green' || p.supply === 'Yellow') && plan && actual / plan < .7) return '<span class="pill n" title="Supply status in Airtable is ' + p.supply + ', so the index is not shown">N/A</span>';
+      return pill(actual, plan, true);
+    }
     const n = nextPlan(p);
     return n ? '<span class="pill n">plan starts ' + wkLabel(n.w) + '</span>' : '<span class="pill n">no plan</span>';
   }
@@ -494,7 +501,7 @@ function start(D, DB){
     heads.forEach(st => {
       const list = PV.filter(sampOk).filter(p => (GROUP === 'type' ? (p.type === 'Samples' ? 'Actively Allocating' : p.type) : p.pod) === st).sort((a,b) => ((b.has_plan ? b.need||0 : -1) - (a.has_plan ? a.need||0 : -1)) || (b.active - a.active));
       if (!list.length && GROUP !== 'type') return;
-      h += '<tr class="sect"><th colspan="12">' + esc(st) + ' (' + list.length + ')</th></tr>';
+      h += '<tr class="sect"><th colspan="13">' + esc(st) + ' (' + list.length + ')</th></tr>';
       list.forEach(p => {
       const alt = p.codes.slice(1), moreUse = p.use.slice(1);
       const isNew = p.first_seen && (Date.now() - Date.parse(p.first_seen)) < 864e5;
@@ -504,15 +511,15 @@ function start(D, DB){
       const more = moreUse.length ? ' ' + tip('+' + moreUse.length + ' more', 'Also: ' + moreUse.join('; '), 'small muted') : '';
       const isOpen = open.has(p.key);
       h += '<tr class="prow" tabindex="0" data-k="' + p.key + '" aria-expanded="' + isOpen + '"><td class="cn"><span class="caret">' + (isOpen ? '▾' : '▸') + '</span>' + code + (GROUP === 'pod' && p.type !== 'Samples' ? '<span class="tag">' + esc(p.type) + '</span>' : '') + '</td><td>' + esc(p.use[0]) + more + fctag + '</td>'
-        + '<td>' + esc(p.pod) + '</td><td>' + esc(p.owner || '–') + '</td><td>' + (isSamp(p) ? '<span class="tag samp" style="margin-left:0">Samples</span>' : '<span class="muted">–</span>') + '</td>'
+        + '<td>' + esc(p.pod) + '</td><td>' + esc(p.owner || '–') + '</td><td>' + supPill(p) + '</td><td>' + (isSamp(p) ? '<span class="tag samp" style="margin-left:0">Samples</span>' : '<span class="muted">–</span>') + '</td>'
         + '<td class="num">' + fmt(p.active) + '</td><td class="num">' + (p.has_plan ? fmt(p.need) : '–') + '</td><td class="num">' + pillP(p, p.active, p.need) + '</td>'
         + '<td class="num">' + fmt(p.dps) + '</td><td class="num">' + (p.has_plan ? fmt(p.dpneed) : '–') + '</td><td class="num">' + pillP(p, p.dps, p.dpneed) + '</td><td class="num muted small">to come</td></tr>';
       if (isOpen){
-        h += tldrRow(p.key, 11);
+        h += tldrRow(p.key, 12);
         p.doms.forEach(d => {
           const hasN = d.need != null, hasD = d.dpn != null, off = d.kind !== 'plan';
           const tag = d.kind === 'old' ? ' <span class="muted">(not in this week\'s plan)</span>' : d.kind === 'none' ? ' <span class="muted">(work not placed in a plan domain)</span>' : '';
-          h += '<tr class="drow' + (off ? ' off' : '') + '"><td></td><td colspan="4">' + esc(d.d) + tag + '</td>'
+          h += '<tr class="drow' + (off ? ' off' : '') + '"><td></td><td colspan="5">' + esc(d.d) + tag + '</td>'
             + '<td class="num">' + fmt(d.a) + '</td><td class="num">' + (hasN ? fmt(d.need) : '–') + '</td><td class="num">' + (off || !p.has_plan ? '' : pill(d.a, d.need, hasN)) + '</td>'
             + '<td class="num">' + fmt(d.dp) + '</td><td class="num">' + (hasD ? fmt(d.dpn) : '–') + '</td><td class="num">' + (off || d.dp == null || !p.has_plan ? '' : pill(d.dp, d.dpn, hasD)) + '</td><td></td></tr>';
         });
@@ -521,7 +528,7 @@ function start(D, DB){
         let ql = '<ul class="qlist">' + inc.map(q => '<li>' + esc(q.n) + ' <span class="muted">(' + esc(srcWord(q.s)) + (q.a ? '; ' + q.a + ' active' : '') + ')</span></li>').join('') + '</ul>';
         if (exc.length) ql += '<p class="muted" style="margin:6px 0 0">Left out: ' + exc.map(q => esc(q.n)).join(', ') + '</p>';
         const np = !p.has_plan && nextPlan(p);
-        h += '<tr class="dnote"><td></td><td colspan="11"><div>' + (np ? 'The ramp plan starts the week of ' + wkLabel(np.w) + ' with ' + fmt(np.q) + ' experts; it has no row for this week. ' : '') + esc(p.method) + (p.doms.length > 1 && p.key !== 'mosaic' ? ' An expert who worked in two domains counts in both, so domain rows can add to more than the project total.' : '') + '</div>'
+        h += '<tr class="dnote"><td></td><td colspan="12"><div>' + (np ? 'The ramp plan starts the week of ' + wkLabel(np.w) + ' with ' + fmt(np.q) + ' experts; it has no row for this week. ' : '') + esc(p.method) + (p.doms.length > 1 && p.key !== 'mosaic' ? ' An expert who worked in two domains counts in both, so domain rows can add to more than the project total.' : '') + '</div>'
           + (p.pipes.length ? '<details><summary>Pipelines counted (' + inc.length + ')</summary>' + ql + '</details>' : '<div>No pipeline is mapped to this project in Airtable, the platform or the supply crosswalk.</div>') + '<div style="margin-top:8px"><button type="button" class="btn small godeep" data-k="' + p.key + '">Open deep-dive for ' + esc(name(p)) + ' →</button></div></td></tr>';
       }
       });
