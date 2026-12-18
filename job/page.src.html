@@ -638,9 +638,10 @@ function start(D, DB){
     const nFut = Math.min(156, Math.max(2, lastPlan ? Math.round((new Date(lastPlan + 'T00:00:00') - end) / 6048e5) : 0));
     for (let i = 15; i >= -nFut; i--){ const d = new Date(end); d.setDate(d.getDate() - 7 * i); weeks.push(iso(d)); }
     const nAct = weeks.length - nFut, idx = Object.fromEntries(weeks.map((w,i) => [w,i])), every = Math.max(2, Math.ceil(weeks.length / 12));
-    let a = weeks.slice(0, nAct).map(() => 0);
-    if (METRIC === 'active'){ const wk = D.weekly[p.key] || {}; a = weeks.slice(0, nAct).map(w => wk[w] || 0); }
-    else { const c = METRIC === 'alloc' ? 0 : 3; rs.forEach(r => { const i = idx[r[c]]; if (i != null && i < nAct) a[i]++; }); }
+    const nShow = Math.min(weeks.length, nAct + 1);   // 12/17 (Matt): one more point, the current week so far (week to date)
+    let a = weeks.slice(0, nShow).map(() => 0);
+    if (METRIC === 'active'){ const wk = D.weekly[p.key] || {}; a = weeks.slice(0, nShow).map(w => wk[w] || 0); }
+    else { const c = METRIC === 'alloc' ? 0 : 3; rs.forEach(r => { const i = idx[r[c]]; if (i != null && i < nShow) a[i]++; }); }
     const plan = weeks.map(w => (p.planwk && p.planwk[w] != null) ? p.planwk[w] : null);
     const max = Math.max(1, ...a, ...(showPlan ? plan.filter(v => v != null) : [])), W = 900, H = 260, L = 48, R = 14, T = 12, B = 30;
     // 12/17 (Matt): whole-number ticks only. The old four equal steps gave 0, 0, 1, 1, 1 on a small scale (max 1). Pick a step of 1, 2 or 5 times a power of ten so that there are at most 5 intervals.
@@ -655,14 +656,16 @@ function start(D, DB){
       plan.forEach((v,i) => { if (v == null) { flush(); return; } seg.push(x(i) + ',' + y(v)); s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="3" fill="var(--s3)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + ' requested</title></circle>'; });
       flush();
     }
-    s += '<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="' + a.map((v,i) => x(i) + ',' + y(v)).join(' ') + '"/>';
-    a.forEach((v,i) => { s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === nAct - 1 ? 4 : 2.5) + '" fill="var(--s1)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + '</title></circle>'; });
+    s += '<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="' + a.slice(0, nAct).map((v,i) => x(i) + ',' + y(v)).join(' ') + '"/>';
+    if (nShow > nAct) s += '<line x1="' + x(nAct - 1) + '" y1="' + y(a[nAct - 1]) + '" x2="' + x(nAct) + '" y2="' + y(a[nAct]) + '" stroke="var(--s1)" stroke-width="2" stroke-dasharray="3 3"/>';
+    a.forEach((v,i) => { s += i < nAct ? '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === nAct - 1 ? 4 : 2.5) + '" fill="var(--s1)"><title>Week of ' + wkLabel(weeks[i]) + ': ' + fmt(v) + '</title></circle>'
+      : '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="var(--card)" stroke="var(--s1)" stroke-width="2"><title>Week of ' + wkLabel(weeks[i]) + ', week to date (so far this week): ' + fmt(v) + '</title></circle>'; });
     $('trend').innerHTML = s;
     $('leg-m').textContent = MLAB[METRIC]; $('leg-p').hidden = !showPlan;
     const fOn = ['f-week','f-dom','f-src'].some(id => $(id).value);
     $('trendnote').textContent = (METRIC === 'active' ? (fOn ? 'Filters are on, but this line still shows the whole project: weekly active counts are not stored by expert, so it cannot follow them. Switch to Allocated or Assigned a Platform role to see the filtered experts. ' : '') + 'Experts who submitted their own work that week. This line covers the whole project and does not follow the week, domain or source filters. '
       : METRIC === 'alloc' ? 'Experts by the week of their first allocation; follows the filters above. ' : 'Experts by the week they were first assigned a Platform role on the project; follows the filters above. ')
-      + 'Weeks start on Monday. Weeks after the reporting week show the plan only' + (lastPlan ? ', through the plan\'s last week (' + wkLabel(lastPlan) + ').' : '.') + (showPlan && !plan.some(v => v != null) ? ' This project has no plan rows in these weeks.' : '');
+      + 'Weeks start on Monday. The hollow dot is the current week so far (week to date); it is partial and moves each refresh. Weeks after it show the plan only' + (lastPlan ? ', through the plan\'s last week (' + wkLabel(lastPlan) + ').' : '.') + (showPlan && !plan.some(v => v != null) ? ' This project has no plan rows in these weeks.' : '');
   }
   document.querySelectorAll('#metric button').forEach(b => b.addEventListener('click', () => { METRIC = b.dataset.m; document.querySelectorAll('#metric button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); drawTrend(filtered()); }));
   $('showplan').addEventListener('click', () => { const b = $('showplan'); b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); drawTrend(filtered()); });
